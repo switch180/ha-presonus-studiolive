@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from .const import CARD_URL, DEFAULT_PORT, DOMAIN
 from .hub import StudioLiveHub
@@ -40,7 +41,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     card = Path(__file__).parent / "frontend" / "studiolive-mixer-card.js"
     await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(card), True)])
     if "frontend" in hass.config.components:
-        add_extra_js_url(hass, CARD_URL)
+        # The version in the URL makes browsers (and the frontend's service worker) fetch the
+        # new card after an update instead of a cached copy.
+        integration = await async_get_integration(hass, DOMAIN)
+        add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}")
     async_register_websocket(hass)
     return True
 
