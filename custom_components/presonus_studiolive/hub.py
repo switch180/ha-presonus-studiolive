@@ -5,13 +5,15 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections import defaultdict
+from collections import defaultdict, deque
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from aiostudiolive import StudioLiveClient, position_to_db
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.util import dt as dt_util
 
 from .const import BUS_KINDS, CHANNEL_KINDS, DOMAIN, MIN_DB
 from .signal import BusDetector, DetectorConfig, detector_path
@@ -36,6 +38,15 @@ MAX_CHANNELS = {
     "main": 1,
     "filtergroup": 24,
 }
+
+
+def _duration(delta: timedelta | None) -> str:
+    if delta is None:
+        return "an outage"
+    seconds = int(delta.total_seconds())
+    if seconds < 120:
+        return f"{seconds} s"
+    return f"{seconds // 60} min {seconds % 60} s"
 
 
 def _split(path: str) -> tuple[str, int]:
@@ -81,10 +92,18 @@ class StudioLiveHub:
     _failing: set[int] = field(default_factory=set)
     _fades: dict[str, asyncio.Task[None]] = field(default_factory=dict)
     _offline_logged: bool = False
+    console_device_id: str | None = None
+    # connection history (diagnostics, Connection attributes, Offline since sensor)
+    connected_since: datetime | None = None
+    offline_since: datetime | None = None
+    disconnects: deque[dict[str, Any]] = field(default_factory=lambda: deque(maxlen=10))
+    connection_listeners: list[Callable[[bool], None]] = field(default_factory=list)
 
     def start(self) -> None:
         self._unsubs.append(self.client.on_change(self._on_change))
         self._unsubs.append(self.client.on_connection(self._on_connection))
+        if self.client.connected:
+            self.connected_since = dt_util.utcnow()
         for kind in BUS_KINDS:
             for ch in self.channels(kind):
                 self._remember_level(ch.path, self.client.get_float(f"{ch.path}/volume"))
@@ -157,17 +176,38 @@ class StudioLiveHub:
                 self._failing.discard(key)
 
     def _on_connection(self, connected: bool) -> None:
-        # Log each outage once, and its end once (Quality Scale: log-when-unavailable).
+        # Log each outage once (warning) and its end once (Quality Scale: log-when-unavailable).
+        now = dt_util.utcnow()
         if not connected and not self._offline_logged:
             self._offline_logged = True
-            _LOGGER.info(
-                "Lost the connection to the StudioLive console at %s; "
-                "its entities are unavailable until it reconnects",
+            self.offline_since = now
+            _LOGGER.warning(
+                "Lost the connection to the StudioLive console at %s (it stopped answering "
+                "or the network dropped); its entities are unavailable until it reconnects",
                 self.client.host,
             )
         elif connected and self._offline_logged:
             self._offline_logged = False
-            _LOGGER.info("Reconnected to the StudioLive console at %s", self.client.host)
+            down = (now - self.offline_since) if self.offline_since else None
+            if self.offline_since is not None:
+                self.disconnects.append(
+                    {
+                        "disconnected": self.offline_since.isoformat(),
+                        "reconnected": now.isoformat(),
+                        "seconds": round(down.total_seconds(), 1) if down else None,
+                    }
+                )
+            self.offline_since = None
+            self.connected_since = now
+            _LOGGER.info(
+                "Reconnected to the StudioLive console at %s after %s",
+                self.client.host,
+                _duration(down),
+            )
+        elif connected:
+            self.connected_since = self.connected_since or now
+        for listener in list(self.connection_listeners):
+            listener(connected)
         self._notify_all()
 
     def _on_change(self, path: str, value: Any) -> None:
@@ -274,7 +314,8 @@ class StudioLiveHub:
             manufacturer="PreSonus",
             model=f"Output bus {model}",
             name=self.bus_device_name(bus),
-            via_device=(DOMAIN, self.serial),
+            # via_device (identifier) is deprecated for device creation in HA 2027.8
+            **({"via_device_id": self.console_device_id} if self.console_device_id else {}),
         )
 
     def bus_device_ids(self) -> set[str]:

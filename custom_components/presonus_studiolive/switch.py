@@ -92,7 +92,7 @@ class MuteGroupSwitch(StudioLiveEntity, SwitchEntity):
     _attr_icon = "mdi:volume-variant-off"
 
     def __init__(self, hub: StudioLiveHub, group: int) -> None:
-        self.group = group
+        self.mute_group = group
         super().__init__(
             hub,
             f"mutegroup_{group}",
@@ -101,20 +101,20 @@ class MuteGroupSwitch(StudioLiveEntity, SwitchEntity):
 
     @property
     def name(self) -> str:
-        return self.hub.client.mute_group_name(self.group)
+        return self.hub.client.mute_group_name(self.mute_group)
 
     @property
     def is_on(self) -> bool:
-        return self.hub.client.is_mute_group_active(self.group)
+        return self.hub.client.is_mute_group_active(self.mute_group)
 
     @handle_errors
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.hub.client.set_mute_group(self.group, True)
+        await self.hub.client.set_mute_group(self.mute_group, True)
         self.async_write_ha_state()
 
     @handle_errors
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.hub.client.set_mute_group(self.group, False)
+        await self.hub.client.set_mute_group(self.mute_group, False)
         self.async_write_ha_state()
 
 

@@ -35,6 +35,7 @@ from .const import (
     CONF_FX,
     CONF_INPUTS,
     CONF_MAX_DB,
+    CONF_OUTAGE_REPAIR,
     CONF_POWER_MUTE,
     CONF_SEND_ENTITIES,
     CONF_SIGNAL_DBFS,
@@ -303,6 +304,9 @@ class StudioLiveOptionsFlow(OptionsFlow):
                     ): _number(MIN_MAX_DB, MAX_DB, 0.5, "dB"),
                     vol.Optional(
                         CONF_POWER_MUTE, default=opts.get(CONF_POWER_MUTE, DEFAULT_POWER_MUTE)
+                    ): bool,
+                    vol.Optional(
+                        CONF_OUTAGE_REPAIR, default=opts.get(CONF_OUTAGE_REPAIR, False)
                     ): bool,
                     vol.Required(SECTION_CHANNELS): section(channels, {"collapsed": False}),
                     vol.Required(SECTION_METERS): section(meters, {"collapsed": True}),

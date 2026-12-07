@@ -49,16 +49,13 @@ def async_start_discovery(hass: HomeAssistant) -> None:
             )
 
     @callback
-    def _start(_event: Event | None = None) -> None:
+    def _scan_later(_now: Any = None) -> None:
         hass.async_create_background_task(_scan(), "StudioLive discovery", eager_start=False)
-        async_track_time_interval(
-            hass,
-            lambda now: hass.async_create_background_task(
-                _scan(now), "StudioLive discovery", eager_start=False
-            ),
-            SCAN_INTERVAL,
-            cancel_on_shutdown=True,
-        )
+
+    @callback
+    def _start(_event: Event | None = None) -> None:
+        _scan_later()
+        async_track_time_interval(hass, _scan_later, SCAN_INTERVAL, cancel_on_shutdown=True)
 
     if hass.state is CoreState.running:
         _start()

@@ -46,6 +46,16 @@ class Connected(StudioLiveEntity, BinarySensorEntity):
         return True
 
     @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        """When the link last changed and how many outages there were (edges only)."""
+        hub = self.hub
+        since = hub.connected_since if hub.client.connected else hub.offline_since
+        return {
+            "since": None if since is None else since.isoformat(),
+            "outages": len(hub.disconnects),
+        }
+
+    @property
     def is_on(self) -> bool:
         return self.hub.client.connected
 

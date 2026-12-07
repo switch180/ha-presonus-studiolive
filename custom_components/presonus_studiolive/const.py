@@ -28,6 +28,9 @@ DEFAULT_CLIP_HOLD: Final = 30
 CONF_TURN_ON_DEFAULT_DB: Final = "turn_on_default_db"
 DEFAULT_TURN_ON_DB: Final = -40.0
 YAML_SETTINGS: Final[HassKey[dict[str, Any]]] = HassKey(f"{DOMAIN}_yaml")
+# Option (off by default): a Repairs issue when the console has been offline this long.
+CONF_OUTAGE_REPAIR: Final = "outage_repair"
+OUTAGE_REPAIR_AFTER_MINUTES: Final = 15
 # Entity selection: Main, the aux buses and mute groups are always created.
 CONF_INPUTS: Final = "include_inputs"
 CONF_FX: Final = "include_fx"

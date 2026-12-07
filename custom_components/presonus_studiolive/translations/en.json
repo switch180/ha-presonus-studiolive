@@ -55,11 +55,13 @@
         "data": {
           "volume_step_db": "Volume up/down step (dB)",
           "max_level_db": "Max level at 100% (dB)",
-          "power_is_mute": "Turning a bus off mutes it"
+          "power_is_mute": "Turning a bus off mutes it",
+          "outage_repair": "Report a long outage in Repairs"
         },
         "data_description": {
           "max_level_db": "Fader level a media player volume of 100% stands for. 0 dB (unity) is the safe default; +10 dB is the top of the fader. The mixer card and the dB faders are not limited.",
-          "power_is_mute": "Bus media players can be turned on and off: off mutes the bus (both sides of a linked pair), on unmutes it. They show as off while muted and playing otherwise, so voice commands like \"turn off the monitors\" or \"turn it down\" work."
+          "power_is_mute": "Bus media players can be turned on and off: off mutes the bus (both sides of a linked pair), on unmutes it. They show as off while muted and playing otherwise, so voice commands like \"turn off the monitors\" or \"turn it down\" work.",
+          "outage_repair": "Adds an issue under Settings → Repairs when the console has been unreachable for 15 minutes, and removes it when it's back. No notifications."
         },
         "description": "Volume behaviour of the bus media players, which channels get entities, and optional signal/clip sensors.",
         "sections": {
@@ -140,6 +142,12 @@
       "options": {
         "manual": "Enter an address manually"
       }
+    }
+  },
+  "issues": {
+    "console_offline": {
+      "title": "{name} has been offline for {minutes} minutes",
+      "description": "Home Assistant can't reach the StudioLive console at {host}. It keeps retrying and this issue clears itself when the console is back.\\n\\nCheck that:\\n- the console is switched on and its network cable is connected;\\n- it still has the address {host} (give it a reserved IP address in your router; Home Assistant also follows it automatically when it announces a new one);\\n- nothing between Home Assistant and the console blocks TCP port 53000.\\n\\nIf the console's control service hangs, switching the console off and on again fixes it."
     }
   }
 }

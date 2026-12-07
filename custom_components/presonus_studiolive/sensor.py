@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from homeassistant.components.sensor import SensorEntity
+from datetime import datetime
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import MATCH_ALL, EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -23,6 +25,7 @@ async def async_setup_entry(
     entities: list[SensorEntity] = [
         PathSensor(hub, "loaded_project", "Loaded project", "presets/loaded_project_name"),
         PathSensor(hub, "loaded_scene", "Loaded scene", "presets/loaded_scene_name"),
+        OfflineSince(hub, "offline_since", []),
     ]
     if hub.meters is not None:
         main = Channel("main", 1)
@@ -44,6 +47,23 @@ class PathSensor(StudioLiveEntity, SensorEntity):
     def native_value(self) -> str | None:
         v = self.hub.client.get(self._path)
         return str(v) if v not in (None, "") else None
+
+
+class OfflineSince(StudioLiveEntity, SensorEntity):
+    """When the console went offline; unknown while it is connected. Always available."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_name = "Offline since"
+    _attr_icon = "mdi:lan-disconnect"
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self) -> datetime | None:
+        return None if self.hub.client.connected else self.hub.offline_since
 
 
 class MeterSensor(ChannelEntity, SensorEntity):

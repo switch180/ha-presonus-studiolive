@@ -22,7 +22,8 @@ By default you get Main, the aux buses, the mute groups and the console-wide ent
 | `number` / `switch` … send | input × aux | Only when the **Per-input send entities** option is on |
 | `select` Project / Scene | console | Recalls a project, or a scene in the loaded project. The scene list follows the project loaded on the console; empty slots aren't listed. With no project loaded, Scene has no options and recalling one says so. |
 | `sensor` Loaded project / scene | console | |
-| `binary_sensor` Connection | console | Diagnostic |
+| `binary_sensor` Connection | console | Diagnostic. Attributes: `since` (when the link last came up or went down), `outages` (recent outage count) |
+| `sensor` Offline since | console | Diagnostic timestamp: when the console went offline; unknown while connected. Always available, so a dashboard can show "offline since 19:24". |
 | `binary_sensor` … Signal / Clip | each output bus | Only with the **Signal and clip sensors** option; see below |
 | `sensor` … meter | Main L and R, each aux bus, each input | Peak level of the last second in dB (0 = full scale). Diagnostic, disabled by default; see below. A channel the console doesn't meter stays unknown. |
 

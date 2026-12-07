@@ -26,6 +26,7 @@ The console's serial number identifies it. If the console gets a new IP address,
 | Volume up/down step | 1 dB | Step used by the media player's volume up/down |
 | Max level at 100% | 0 dB | The fader level that a media player volume of 100% stands for. Volume up and fades on a media player stop there. Raise it (up to +10 dB) only if your speakers need the headroom. The mixer card and the dB `number` faders always reach +10 dB. |
 | Turning a bus off mutes it | on | Bus media players support on/off: off = muted, on = unmuted (and back from −∞). They report *off* while muted or at −∞, else *playing*/*idle*; see [Bus media player state](entities.md#bus-media-player-state). Turn it off for the old always-*on* state. |
+| Report a long outage in Repairs | off | Adds an issue under **Settings → Repairs** after 15 minutes without the console, with steps to check; it clears itself when the console is back. No notifications. |
 | Input channels | off | Faders, mutes, solos, preamp gain and meters for the inputs, returns and talkback |
 | FX buses and FX returns | off | Media players, faders and mutes for the FX buses, and the FX returns |
 | Subgroups | off | Media players, faders and mutes for the subgroups |
