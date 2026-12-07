@@ -20,7 +20,7 @@ By default you get Main, the aux buses, the mute groups and the console-wide ent
 | `switch` mute groups 1–8 | console | Named as on the console ("Mute group 3" when unnamed). On = the group's mutes are engaged. |
 | `number` … preamp gain | inputs | Analog preamp gain in dB. Disabled by default; unavailable when the input source is digital. |
 | `number` / `switch` … send | input × aux | Only when the **Per-input send entities** option is on |
-| `select` Project / Scene | console | Recalls a project, or a scene in the current project |
+| `select` Project / Scene | console | Recalls a project, or a scene in the loaded project. The scene list follows the project loaded on the console; empty slots aren't listed. With no project loaded, Scene has no options and recalling one says so. |
 | `sensor` Loaded project / scene | console | |
 | `binary_sensor` Connection | console | Diagnostic |
 | `binary_sensor` … Signal / Clip | each output bus | Only with the **Signal and clip sensors** option; see below |
