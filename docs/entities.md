@@ -7,18 +7,28 @@ Entity names come from the channel names on the console, for example "Aux 5 Moni
 | `media_player` | Main, each Aux, FX bus and Subgroup | Volume slider = fader position. Volume up/down steps in dB. Mute. A linked stereo pair is one entity ("Aux 5/6 Monitors"). Attributes: `volume_db`, `path`, `linked_with`. |
 | `number` … volume | every channel and bus | Fader level in dB (−84 to +10). DCA faders are disabled by default. |
 | `switch` … mute | every channel and bus | |
-| `switch` … solo | channels and buses | Disabled by default |
+| `switch` … solo | inputs, returns, FX returns, aux buses, subgroups, DCAs | Disabled by default. Main and FX buses have no solo. |
+| `binary_sensor` Solo active | console | On while anything on the console is soloed |
+| `switch` mute groups 1–8 | console | Named as on the console ("Mute group 3" when unnamed). On = the group's mutes are engaged. |
 | `number` … preamp gain | inputs | Analog preamp gain in dB. Disabled by default; unavailable when the input source is digital. |
 | `number` / `switch` … send | input × aux | Only when the **Per-input send entities** option is on |
 | `select` Project / Scene | console | Recalls a project, or a scene in the current project |
 | `sensor` Loaded project / scene | console | |
 | `binary_sensor` Connection | console | Diagnostic |
+| `sensor` … meter | Main L and R, each aux bus, each input | Peak level of the last second in dB (0 = full scale). Diagnostic, disabled by default; see below. A channel the console doesn't meter stays unknown. |
 
 ## Meters and the recorder
 
 Live level meters update about 20 times a second, so they are never stored as entity states. The mixer card receives them directly over Home Assistant's websocket connection, and they don't enter your history database.
 
-If you enable the optional meter sensors (disabled by default, updated at most once a second), keep them out of the recorder:
+The optional meter sensors:
+
+- are disabled by default;
+- update at most once a second, with the peak level of the last second;
+- have no state class, so Home Assistant keeps no long-term statistics for them;
+- record no attributes.
+
+If you enable them, their states still go to the recorder unless you exclude them:
 
 ```yaml
 recorder:
