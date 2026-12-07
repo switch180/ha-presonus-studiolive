@@ -10,7 +10,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
-from .const import CONF_SEND_ENTITIES
 from .entity import ChannelEntity, StudioLiveEntity, handle_errors
 from .hub import Channel, StudioLiveHub
 
@@ -28,7 +27,7 @@ async def async_setup_entry(
     entities: list[SwitchEntity] = [MuteSwitch(hub, ch) for ch in channels]
     entities += [SoloSwitch(hub, ch) for ch in channels if ch.kind in SOLO_KINDS]
     entities += [MuteGroupSwitch(hub, n) for n in range(1, MUTE_GROUPS + 1)]
-    if entry.options.get(CONF_SEND_ENTITIES):
+    if hub.sends:
         auxes = hub.channels("aux")
         entities += [SendEnabled(hub, ch, aux) for ch in hub.channels("line") for aux in auxes]
     async_add_entities(entities)

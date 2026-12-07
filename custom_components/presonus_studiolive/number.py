@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
-from .const import CONF_SEND_ENTITIES, MAX_DB, MIN_DB
+from .const import MAX_DB, MIN_DB
 from .entity import ChannelEntity, guarded, handle_errors, wait_for_fade
 from .hub import Channel, StudioLiveHub
 
@@ -29,7 +29,7 @@ async def async_setup_entry(
     hub = entry.runtime_data
     entities: list[NumberEntity] = [FaderVolume(hub, ch) for ch in hub.all_channels()]
     entities += [PreampGain(hub, ch) for ch in hub.channels("line")]
-    if entry.options.get(CONF_SEND_ENTITIES):
+    if hub.sends:
         auxes = hub.channels("aux")
         entities += [SendLevel(hub, ch, aux) for ch in hub.channels("line") for aux in auxes]
     async_add_entities(entities)

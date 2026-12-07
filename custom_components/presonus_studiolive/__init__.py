@@ -19,6 +19,7 @@ from homeassistant.loader import async_get_integration
 from .const import CARD_URL, DEFAULT_PORT, DOMAIN
 from .hub import StudioLiveHub
 from .meters import MeterHub, async_register_websocket
+from .selection import async_remove_unselected, selected_kinds, sends_enabled
 from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
@@ -77,7 +78,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
             translation_placeholders={"host": entry.data[CONF_HOST]},
         )
 
-    hub = StudioLiveHub(client, entry.unique_id or client.serial or entry.entry_id)
+    hub = StudioLiveHub(
+        client,
+        entry.unique_id or client.serial or entry.entry_id,
+        kinds=selected_kinds(entry.options),
+        sends=sends_enabled(entry.options),
+    )
+    # Categories turned off in the options are not created; drop their old registry entries.
+    async_remove_unselected(hass, entry.entry_id, hub.serial, hub.kinds, hub.sends)
     hub.start()
     hub.meters = MeterHub(hass, client, entry.entry_id)
     entry.runtime_data = hub

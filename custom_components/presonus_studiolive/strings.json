@@ -42,11 +42,16 @@
         "data": {
           "volume_step_db": "Volume up/down step (dB)",
           "max_level_db": "Max level at 100% (dB)",
-          "send_entities": "Create per-input send entities (many entities, disabled by default)"
+          "include_inputs": "Input channels (inputs, returns, talkback)",
+          "include_fx": "FX buses and FX returns",
+          "include_subgroups": "Subgroups",
+          "include_dcas": "DCA groups",
+          "send_entities": "Per-input sends to each aux mix (needs input channels; many entities, disabled by default)"
         },
         "data_description": {
           "max_level_db": "Fader level a media player volume of 100% stands for. 0 dB (unity) is the safe default; +10 dB is the top of the fader. The mixer card and the dB faders are not limited."
-        }
+        },
+        "description": "Main, the aux buses and the mute groups always get entities. Turn on more channel types below. Turning one off removes its entities."
       }
     }
   },

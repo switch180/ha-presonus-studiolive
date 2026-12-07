@@ -23,7 +23,13 @@ The console's serial number identifies it, so an address change can be fixed wit
 |---|---|---|
 | Volume up/down step | 1 dB | Step used by the media player's volume up/down |
 | Max level at 100% | 0 dB | The fader level that a media player volume of 100% stands for. Volume up and fades on a media player stop there. Raise it (up to +10 dB) only if your speakers need the headroom. The mixer card and the dB `number` faders always reach +10 dB. |
-| Per-input send entities | off | Creates send level and send on/off entities for every input × aux mix (disabled by default) |
+| Input channels | off | Faders, mutes, solos, preamp gain and meters for the inputs, returns and talkback |
+| FX buses and FX returns | off | Media players, faders and mutes for the FX buses, and the FX returns |
+| Subgroups | off | Media players, faders and mutes for the subgroups |
+| DCA groups | off | DCA faders and mutes |
+| Per-input send entities | off | Send level and send on/off for every input × aux mix (needs **Input channels**; disabled by default) |
+
+Main, the aux buses and the mute groups always get entities. Turning a channel type off removes its entities from Home Assistant; the rest keep their entity IDs. Turning it back on brings them back with the same IDs.
 
 ## Remove the integration
 

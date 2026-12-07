@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.presonus_studiolive.const import (
+    CONF_INPUTS,
     CONF_SEND_ENTITIES,
     CONF_VOLUME_STEP,
     DOMAIN,
@@ -124,7 +125,7 @@ async def test_options_flow(hass: HomeAssistant, entry) -> None:  # type: ignore
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_VOLUME_STEP: 2.0, CONF_SEND_ENTITIES: False}
+        result["flow_id"], {CONF_VOLUME_STEP: 2.0, CONF_SEND_ENTITIES: False, CONF_INPUTS: True}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()

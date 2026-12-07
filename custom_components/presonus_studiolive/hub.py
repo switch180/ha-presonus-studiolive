@@ -59,6 +59,9 @@ class StudioLiveHub:
     client: StudioLiveClient
     serial: str
     meters: MeterHub | None = None
+    # channel kinds that get entities (see selection.py); all kinds when not given
+    kinds: frozenset[str] = frozenset(CHANNEL_KINDS)
+    sends: bool = False
     _path_listeners: dict[str, list[Listener]] = field(default_factory=lambda: defaultdict(list))
     _all_listeners: list[Listener] = field(default_factory=list)
     _unsubs: list[Callable[[], None]] = field(default_factory=list)
@@ -190,6 +193,8 @@ class StudioLiveHub:
 
     # ------------------------------------------------------------------ model
     def channels(self, kind: str) -> list[Channel]:
+        if kind not in self.kinds:
+            return []
         count = self.client.channel_count(kind)
         limit = MAX_CHANNELS.get(kind, 0)
         if count > limit:

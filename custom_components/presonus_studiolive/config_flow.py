@@ -22,8 +22,12 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    CONF_DCAS,
+    CONF_FX,
+    CONF_INPUTS,
     CONF_MAX_DB,
     CONF_SEND_ENTITIES,
+    CONF_SUBGROUPS,
     CONF_VOLUME_STEP,
     DEFAULT_MAX_DB,
     DEFAULT_PORT,
@@ -108,7 +112,7 @@ class StudioLiveConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class StudioLiveOptionsFlow(OptionsFlow):
-    """Options: volume step, max level at 100%, per-input send entities."""
+    """Options: volume step, max level at 100%, and which channels get entities."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
@@ -136,6 +140,10 @@ class StudioLiveOptionsFlow(OptionsFlow):
                         ),
                         vol.Coerce(float),
                     ),
+                    **{
+                        vol.Optional(key, default=opts.get(key, False)): bool
+                        for key in (CONF_INPUTS, CONF_FX, CONF_SUBGROUPS, CONF_DCAS)
+                    },
                     vol.Optional(
                         CONF_SEND_ENTITIES, default=opts.get(CONF_SEND_ENTITIES, False)
                     ): bool,
