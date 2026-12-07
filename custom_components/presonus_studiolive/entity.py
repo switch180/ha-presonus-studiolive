@@ -69,9 +69,14 @@ class StudioLiveEntity(Entity):
         self._attr_unique_id = f"{hub.serial}_{key}"
         self._attr_device_info = hub.console_device_info()
 
+    # English name for entity IDs when the shown name comes from a translation
+    _legacy_name: str | None = None
+
     @property
     def legacy_name(self) -> str:
         """The name entity IDs are made from (as up to v0.3, when all were on the console)."""
+        if self._legacy_name is not None:
+            return self._legacy_name
         name = self.name
         return name if isinstance(name, str) else ""
 

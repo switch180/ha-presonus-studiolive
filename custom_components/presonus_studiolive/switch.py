@@ -36,7 +36,7 @@ async def async_setup_entry(
 class MuteSwitch(ChannelEntity, SwitchEntity):
     """Mute of a channel or bus."""
 
-    _attr_icon = "mdi:volume-off"
+    _attr_translation_key = "mute"
 
     def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
         super().__init__(hub, channel, "mute", [f"{channel.path}/mute"])
@@ -63,7 +63,7 @@ class MuteSwitch(ChannelEntity, SwitchEntity):
 class SoloSwitch(ChannelEntity, SwitchEntity):
     """Solo of a channel or bus (only kinds the console can solo)."""
 
-    _attr_icon = "mdi:headphones"
+    _attr_translation_key = "solo"
     _attr_entity_registry_enabled_default = False
 
     def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
@@ -89,7 +89,7 @@ class SoloSwitch(ChannelEntity, SwitchEntity):
 class MuteGroupSwitch(StudioLiveEntity, SwitchEntity):
     """One of the console's mute groups, named as on the console."""
 
-    _attr_icon = "mdi:volume-variant-off"
+    _attr_translation_key = "mute_group"
 
     def __init__(self, hub: StudioLiveHub, group: int) -> None:
         self.mute_group = group
@@ -122,7 +122,7 @@ class SendEnabled(ChannelEntity, SwitchEntity):
     """Whether a channel is sent to an aux mix (on = sent)."""
 
     _attr_entity_registry_enabled_default = False
-    _attr_icon = "mdi:arrow-right-bold-box"
+    _attr_translation_key = "send"
 
     def __init__(self, hub: StudioLiveHub, channel: Channel, aux: Channel) -> None:
         self.aux = aux

@@ -1,0 +1,91 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "connection": {
+        "default": "mdi:lan-disconnect",
+        "state": {
+          "on": "mdi:lan-connect"
+        }
+      },
+      "solo_active": {
+        "default": "mdi:headphones-off",
+        "state": {
+          "on": "mdi:headphones"
+        }
+      },
+      "signal": {
+        "default": "mdi:volume-variant-off",
+        "state": {
+          "on": "mdi:waveform"
+        }
+      },
+      "clip": {
+        "default": "mdi:alert-outline",
+        "state": {
+          "on": "mdi:alert-octagon"
+        }
+      }
+    },
+    "number": {
+      "volume": {
+        "default": "mdi:tune-vertical-variant"
+      },
+      "preamp_gain": {
+        "default": "mdi:knob"
+      },
+      "send_level": {
+        "default": "mdi:arrow-right-bold-box-outline"
+      }
+    },
+    "select": {
+      "project": {
+        "default": "mdi:folder-music"
+      },
+      "scene": {
+        "default": "mdi:playlist-music"
+      }
+    },
+    "sensor": {
+      "loaded_project": {
+        "default": "mdi:folder-music"
+      },
+      "loaded_scene": {
+        "default": "mdi:playlist-music"
+      },
+      "offline_since": {
+        "default": "mdi:lan-disconnect"
+      },
+      "meter": {
+        "default": "mdi:chart-bar"
+      }
+    },
+    "switch": {
+      "mute": {
+        "default": "mdi:volume-high",
+        "state": {
+          "on": "mdi:volume-off"
+        }
+      },
+      "solo": {
+        "default": "mdi:headphones-off",
+        "state": {
+          "on": "mdi:headphones"
+        }
+      },
+      "mute_group": {
+        "default": "mdi:volume-variant-off"
+      },
+      "send": {
+        "default": "mdi:arrow-right-bold-box-outline",
+        "state": {
+          "on": "mdi:arrow-right-bold-box"
+        }
+      }
+    }
+  },
+  "services": {
+    "fade": {
+      "service": "mdi:tune-vertical"
+    }
+  }
+}

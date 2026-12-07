@@ -8,6 +8,7 @@ from homeassistant.components.binary_sensor import (
 )
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
@@ -39,7 +40,8 @@ async def async_setup_entry(
 class Connected(StudioLiveEntity, BinarySensorEntity):
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_name = "Connection"
+    _attr_translation_key = "connection"
+    _legacy_name = "Connection"
 
     @property
     def available(self) -> bool:
@@ -63,8 +65,8 @@ class Connected(StudioLiveEntity, BinarySensorEntity):
 class SoloActive(StudioLiveEntity, BinarySensorEntity):
     """On while any channel on the console is soloed."""
 
-    _attr_icon = "mdi:headphones"
-    _attr_name = "Solo active"
+    _attr_translation_key = "solo_active"
+    _legacy_name = "Solo active"
 
     @property
     def is_on(self) -> bool:
@@ -75,6 +77,8 @@ class _BusDetectorSensor(ChannelEntity, BinarySensorEntity):
     """Signal or clip of a bus, from the bus's shared detector (see signal.py)."""
 
     _suffix = ""
+    # translated name ("Signal" / "Clip") on the bus device, not the channel-based name
+    name = Entity.name
 
     def __init__(self, hub: StudioLiveHub, bus: Channel) -> None:
         super().__init__(hub, bus, self._suffix, [detector_path(bus.path)])
@@ -90,10 +94,6 @@ class _BusDetectorSensor(ChannelEntity, BinarySensorEntity):
         return f"{label} {self._what}"
 
     @property
-    def name(self) -> str:
-        return self._what[:1].upper() + self._what[1:]
-
-    @property
     def available(self) -> bool:
         return super().available and self.hub.meters is not None and self.hub.meters.running
 
@@ -102,6 +102,7 @@ class SignalSensor(_BusDetectorSensor):
     """On while the bus carries audio above the threshold (on delay, off hold)."""
 
     _attr_device_class = BinarySensorDeviceClass.SOUND
+    _attr_translation_key = "signal"
     _suffix = "signal"
     _what = "signal"
 
@@ -116,6 +117,7 @@ class ClipSensor(_BusDetectorSensor):
 
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "clip"
     _suffix = "clip"
     _what = "clip"
 

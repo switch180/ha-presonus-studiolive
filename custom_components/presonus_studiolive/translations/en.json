@@ -149,5 +149,40 @@
       "title": "{name} has been offline for {minutes} minutes",
       "description": "Home Assistant can't reach the StudioLive console at {host}. It keeps retrying and this issue clears itself when the console is back.\\n\\nCheck that:\\n- the console is switched on and its network cable is connected;\\n- it still has the address {host} (give it a reserved IP address in your router; Home Assistant also follows it automatically when it announces a new one);\\n- nothing between Home Assistant and the console blocks TCP port 53000.\\n\\nIf the console's control service hangs, switching the console off and on again fixes it."
     }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connection": {
+        "name": "Connection"
+      },
+      "solo_active": {
+        "name": "Solo active"
+      },
+      "signal": {
+        "name": "Signal"
+      },
+      "clip": {
+        "name": "Clip"
+      }
+    },
+    "select": {
+      "project": {
+        "name": "Project"
+      },
+      "scene": {
+        "name": "Scene"
+      }
+    },
+    "sensor": {
+      "loaded_project": {
+        "name": "Loaded project"
+      },
+      "loaded_scene": {
+        "name": "Loaded scene"
+      },
+      "offline_since": {
+        "name": "Offline since"
+      }
+    }
   }
 }

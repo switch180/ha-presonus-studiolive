@@ -45,6 +45,7 @@ class FaderVolume(ChannelEntity, NumberEntity):
     _attr_mode = NumberMode.SLIDER
 
     _what = "volume"
+    _attr_translation_key = "volume"
 
     def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
         super().__init__(hub, channel, "volume", [f"{channel.path}/volume"])
@@ -93,6 +94,7 @@ class PreampGain(ChannelEntity, NumberEntity):
         self._attr_native_max_value = self._max
 
     _what = "preamp gain"
+    _attr_translation_key = "preamp_gain"
 
     @property
     def available(self) -> bool:
@@ -118,6 +120,7 @@ class PreampGain(ChannelEntity, NumberEntity):
 class SendLevel(ChannelEntity, NumberEntity):
     """A channel's send level into an aux mix, in dB."""
 
+    _attr_translation_key = "send_level"
     _attr_native_min_value = MIN_DB
     _attr_native_max_value = MAX_DB
     _attr_native_step = 0.5

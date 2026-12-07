@@ -56,8 +56,6 @@ async def _list(hub: StudioLiveHub, path: str) -> dict[str, str]:
 
 
 class _PresetSelect(StudioLiveEntity, SelectEntity):
-    _attr_icon = "mdi:playlist-music"
-
     def __init__(self, hub: StudioLiveHub, key: str, path: str) -> None:
         super().__init__(hub, key, [path, PROJECT_PATH])
         self._path = path
@@ -107,7 +105,8 @@ class _PresetSelect(StudioLiveEntity, SelectEntity):
 
 
 class ProjectSelect(_PresetSelect):
-    _attr_name = "Project"
+    _attr_translation_key = "project"
+    _legacy_name = "Project"
 
     def __init__(self, hub: StudioLiveHub) -> None:
         super().__init__(hub, "project", PROJECT_PATH)
@@ -122,7 +121,8 @@ class ProjectSelect(_PresetSelect):
 
 
 class SceneSelect(_PresetSelect):
-    _attr_name = "Scene"
+    _attr_translation_key = "scene"
+    _legacy_name = "Scene"
 
     def __init__(self, hub: StudioLiveHub) -> None:
         super().__init__(hub, "scene", SCENE_PATH)

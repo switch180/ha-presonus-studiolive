@@ -36,11 +36,10 @@ async def async_setup_entry(
 
 
 class PathSensor(StudioLiveEntity, SensorEntity):
-    _attr_icon = "mdi:folder-music"
-
     def __init__(self, hub: StudioLiveHub, key: str, name: str, path: str) -> None:
         super().__init__(hub, key, [path])
-        self._attr_name = name
+        self._attr_translation_key = key
+        self._legacy_name = name
         self._path = path
 
     @property
@@ -54,8 +53,8 @@ class OfflineSince(StudioLiveEntity, SensorEntity):
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_name = "Offline since"
-    _attr_icon = "mdi:lan-disconnect"
+    _attr_translation_key = "offline_since"
+    _legacy_name = "Offline since"
 
     @property
     def available(self) -> bool:
@@ -77,7 +76,7 @@ class MeterSensor(ChannelEntity, SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_native_unit_of_measurement = "dB"
     _attr_suggested_display_precision = 1
-    _attr_icon = "mdi:chart-bar"
+    _attr_translation_key = "meter"
     _unrecorded_attributes = frozenset({MATCH_ALL})
 
     def __init__(self, hub: StudioLiveHub, channel: Channel, side: str | None = None) -> None:
