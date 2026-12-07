@@ -130,6 +130,9 @@
     },
     "no_fade_target": {
       "message": "Choose at least one StudioLive bus media player or fader to fade."
+    },
+    "no_project": {
+      "message": "No project is loaded on the console, so there are no scenes to recall. Recall a project first."
     }
   },
   "selector": {
