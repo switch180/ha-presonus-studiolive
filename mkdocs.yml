@@ -18,5 +18,6 @@ nav:
   - Installation: install.md
   - Entities: entities.md
   - Mixer card: card.md
+  - Automations: automations.md
   - Troubleshooting: troubleshooting.md
 markdown_extensions: [admonition, tables, {toc: {permalink: true}}, pymdownx.superfences]

@@ -76,7 +76,7 @@ Turn on **Signal and clip sensors** in the options (section *Signal and clip sen
 
 They're computed from the live meters once a second inside Home Assistant and only change state on those edges, so they are fine to keep in history. A linked pair uses the louder side.
 
-A blueprint mutes a bus (or turns off an amplifier plug) after silence: [import it](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fswitch180%2Fha-presonus-studiolive%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fpresonus_studiolive%2Fmute_after_silence.yaml).
+A blueprint mutes a bus (or turns off an amplifier plug) after silence; see [Automations](automations.md). Direct import: [mute after silence](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fswitch180%2Fha-presonus-studiolive%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fpresonus_studiolive%2Fmute_after_silence.yaml).
 
 ## Action: `presonus_studiolive.fade`
 

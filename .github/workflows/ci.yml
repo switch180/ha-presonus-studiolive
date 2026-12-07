@@ -47,7 +47,8 @@ jobs:
           cache: pip
           cache-dependency-path: requirements_test.txt
       - run: python -m pip install -r requirements_test.txt
-      - run: pytest -q
+      # Quality Scale Silver: test coverage of the integration at 95% or more
+      - run: pytest -q --cov=custom_components/presonus_studiolive --cov-report=term --cov-fail-under=95
 
   docs:
     name: Docs build

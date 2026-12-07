@@ -15,3 +15,11 @@
       custom_components.presonus_studiolive: debug
       aiostudiolive: debug
   ```
+
+## Known limitations
+
+- Series III consoles only (StudioLive 16R/24R/32R, 16/24/32, 32S/32SC/32SX, 64S).
+- Channel names update live, but changes to the console layout (linking or unlinking a pair, a different number of channels) need **Reload** of the integration.
+- Scene recall needs a project loaded on the console.
+- Meters and the signal/clip sensors need UDP from the console to Home Assistant.
+- No routing, EQ, dynamics or effects control.

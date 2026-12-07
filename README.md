@@ -37,6 +37,10 @@ Under **Settings → Devices & services → PreSonus StudioLive → Configure**:
 
 Delete the integration under **Settings → Devices & services**, then remove it in Marketplace and restart. See [Installation](https://switch180.github.io/ha-presonus-studiolive/install/#remove-the-integration).
 
+## Automations
+
+Three blueprints (quiet-hours fade, mute after silence, mute when away) and card recipes: see [Automations](https://switch180.github.io/ha-presonus-studiolive/automations/).
+
 ## Mixer card
 
 ```yaml

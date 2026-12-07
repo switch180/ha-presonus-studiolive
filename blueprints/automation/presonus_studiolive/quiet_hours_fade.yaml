@@ -1,0 +1,79 @@
+blueprint:
+  name: StudioLive - quiet hours fade
+  description: >-
+    Fades StudioLive buses down to a quiet level at a set time, and optionally back up in the
+    morning. The fade runs in the console's own steps; touching the volume stops it.
+  domain: automation
+  source_url: https://github.com/switch180/ha-presonus-studiolive/blob/main/blueprints/automation/presonus_studiolive/quiet_hours_fade.yaml
+  input:
+    buses:
+      name: Buses
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: presonus_studiolive
+              domain: media_player
+    quiet_time:
+      name: Quiet from
+      default: "22:00:00"
+      selector:
+        time:
+    quiet_db:
+      name: Quiet level
+      default: -30
+      selector:
+        number:
+          min: -84
+          max: 0
+          step: 1
+          unit_of_measurement: dB
+    restore:
+      name: Back to normal in the morning
+      default: true
+      selector:
+        boolean:
+    morning_time:
+      name: Back to normal at
+      default: "07:00:00"
+      selector:
+        time:
+    morning_db:
+      name: Normal level
+      default: -10
+      selector:
+        number:
+          min: -84
+          max: 0
+          step: 1
+          unit_of_measurement: dB
+    duration:
+      name: Fade time
+      default: 30
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: s
+mode: single
+variables:
+  restore: !input restore
+  quiet_db: !input quiet_db
+  morning_db: !input morning_db
+triggers:
+  - trigger: time
+    at: !input quiet_time
+    id: quiet
+  - trigger: time
+    at: !input morning_time
+    id: morning
+conditions:
+  - condition: template
+    value_template: "{{ trigger.id == 'quiet' or restore }}"
+actions:
+  - action: presonus_studiolive.fade
+    target:
+      entity_id: !input buses
+    data:
+      volume_db: "{{ iif(trigger.id == 'quiet', quiet_db, morning_db) }}"
+      duration: !input duration
