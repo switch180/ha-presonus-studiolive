@@ -32,7 +32,9 @@ async def test_entities_created(hass: HomeAssistant, entry: MockConfigEntry) -> 
     assert hass.states.get("media_player.test_mixer_aux_6_monitors") is None
     st = hass.states.get(AUX56)
     assert st.attributes["linked_with"] == "aux/ch6"
-    assert st.attributes["volume_level"] == pytest.approx(0.5)
+    assert st.attributes["fader_position"] == pytest.approx(0.5)
+    assert st.attributes["volume_level"] == pytest.approx(0.5 / 0.7466, abs=1e-3)
+    assert st.attributes["max_db"] == 0.0
     assert hass.states.get("switch.test_mixer_aux_7_sub_mute").state == "off"
     assert hass.states.get("number.test_mixer_main_volume").state == "0.0"
     assert hass.states.get("binary_sensor.test_mixer_connection").state == "on"
@@ -146,7 +148,7 @@ async def test_rapid_updates_are_coalesced(
     for i in range(30):  # a fast fader drag from the console
         await mixer.apply("aux/ch7/volume", 0.3 + i * 0.01, exclude=None)
     await _wait(
-        lambda: hass.states.get(AUX7).attributes["volume_level"] == pytest.approx(0.59, abs=1e-3)
+        lambda: hass.states.get(AUX7).attributes["fader_position"] == pytest.approx(0.59, abs=1e-3)
     )
     await hass.async_block_till_done()
     assert len(writes) < 10

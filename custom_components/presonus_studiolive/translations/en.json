@@ -41,7 +41,11 @@
         "title": "StudioLive options",
         "data": {
           "volume_step_db": "Volume up/down step (dB)",
+          "max_level_db": "Max level at 100% (dB)",
           "send_entities": "Create per-input send entities (many entities, disabled by default)"
+        },
+        "data_description": {
+          "max_level_db": "Fader level a media player volume of 100% stands for. 0 dB (unity) is the safe default; +10 dB is the top of the fader. The mixer card and the dB faders are not limited."
         }
       }
     }

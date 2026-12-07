@@ -16,6 +16,7 @@
  */
 const VERSION = "0.3.1";
 const METER_WS = "presonus_studiolive/subscribe_meters";
+const FADER_WS = "presonus_studiolive/set_fader";
 const METER_MIN_DB = -60;
 
 // Fader position (0..1) <-> dB, matching aiostudiolive.taper
@@ -239,7 +240,16 @@ class StudioLiveMixerCard extends HTMLElement {
     // throttle to ~10 updates/s while dragging; always send the final value
     if (this._timers.has(entity) && !final) return;
     clearTimeout(this._timers.get(entity));
-    this._hass.callService("media_player", "volume_set", { entity_id: entity, volume_level: value });
+    // The fader is the raw console fader (up to +10 dB), independent of the media player's
+    // "max level at 100%" option; older integrations only offer volume_set.
+    const attrs = this._hass.states[entity]?.attributes;
+    if (typeof attrs?.fader_position === "number") {
+      this._hass
+        .callWS({ type: FADER_WS, entity_id: entity, position: value })
+        .catch((err) => console.warn("studiolive-mixer-card: fader write failed", err));
+    } else {
+      this._hass.callService("media_player", "volume_set", { entity_id: entity, volume_level: value });
+    }
     this._timers.set(entity, setTimeout(() => this._timers.delete(entity), 100));
   }
 
@@ -264,9 +274,10 @@ class StudioLiveMixerCard extends HTMLElement {
       s.mute.classList.toggle("on", Boolean(a.is_volume_muted));
       s.mute.setAttribute("aria-pressed", a.is_volume_muted ? "true" : "false");
       this._setMeterPaths(s, ok && this._config.meters ? meterPaths(a) : []);
-      if (!this._dragging.has(entity) && typeof a.volume_level === "number") {
-        s.fader.value = String(a.volume_level);
-        s.db.textContent = fmtDb(typeof a.volume_db === "number" ? a.volume_db : posToDb(a.volume_level));
+      const pos = typeof a.fader_position === "number" ? a.fader_position : a.volume_level;
+      if (!this._dragging.has(entity) && typeof pos === "number") {
+        s.fader.value = String(pos);
+        s.db.textContent = fmtDb(typeof a.volume_db === "number" ? a.volume_db : posToDb(pos));
       }
     }
     this._syncMeters();

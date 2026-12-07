@@ -15,13 +15,22 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
+from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+)
 
 from .const import (
+    CONF_MAX_DB,
     CONF_SEND_ENTITIES,
     CONF_VOLUME_STEP,
+    DEFAULT_MAX_DB,
     DEFAULT_PORT,
     DEFAULT_VOLUME_STEP,
     DOMAIN,
+    MAX_DB,
+    MIN_MAX_DB,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -99,7 +108,7 @@ class StudioLiveConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class StudioLiveOptionsFlow(OptionsFlow):
-    """Options: volume step size, per-input send entities."""
+    """Options: volume step, max level at 100%, per-input send entities."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
@@ -113,6 +122,20 @@ class StudioLiveOptionsFlow(OptionsFlow):
                         CONF_VOLUME_STEP,
                         default=opts.get(CONF_VOLUME_STEP, DEFAULT_VOLUME_STEP),
                     ): vol.All(vol.Coerce(float), vol.Range(min=0.5, max=10)),
+                    vol.Optional(
+                        CONF_MAX_DB, default=opts.get(CONF_MAX_DB, DEFAULT_MAX_DB)
+                    ): vol.All(
+                        NumberSelector(
+                            NumberSelectorConfig(
+                                min=MIN_MAX_DB,
+                                max=MAX_DB,
+                                step=0.5,
+                                unit_of_measurement="dB",
+                                mode=NumberSelectorMode.BOX,
+                            )
+                        ),
+                        vol.Coerce(float),
+                    ),
                     vol.Optional(
                         CONF_SEND_ENTITIES, default=opts.get(CONF_SEND_ENTITIES, False)
                     ): bool,

@@ -22,6 +22,7 @@ The console's serial number identifies it, so an address change can be fixed wit
 | Option | Default | Effect |
 |---|---|---|
 | Volume up/down step | 1 dB | Step used by the media player's volume up/down |
+| Max level at 100% | 0 dB | The fader level that a media player volume of 100% stands for. Volume up and fades on a media player stop there. Raise it (up to +10 dB) only if your speakers need the headroom. The mixer card and the dB `number` faders always reach +10 dB. |
 | Per-input send entities | off | Creates send level and send on/off entities for every input × aux mix (disabled by default) |
 
 ## Remove the integration

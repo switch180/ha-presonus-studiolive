@@ -4,7 +4,7 @@ Entity names come from the channel names on the console, for example "Aux 5 Moni
 
 | Entity | Per | Notes |
 |---|---|---|
-| `media_player` | Main, each Aux, FX bus and Subgroup | Volume slider = fader position. Volume up/down steps in dB. Mute. A linked stereo pair is one entity ("Aux 5/6 Monitors"). Attributes: `volume_db`, `path`, `linked_with`. |
+| `media_player` | Main, each Aux, FX bus and Subgroup | Volume 100% = the **Max level at 100%** option (0 dB, unity, by default), so voice commands, tiles and Music Assistant can't push the bus into overdrive. Volume up/down steps in dB and stops at that level. Mute. A linked stereo pair is one entity ("Aux 5/6 Monitors"). Attributes: `volume_db`, `max_db`, `fader_position` (raw fader 0–1 over the full −84…+10 dB range), `path`, `linked_with`. |
 | `number` … volume | every channel and bus | Fader level in dB (−84 to +10). DCA faders are disabled by default. |
 | `switch` … mute | every channel and bus | |
 | `switch` … solo | inputs, returns, FX returns, aux buses, subgroups, DCAs | Disabled by default. Main and FX buses have no solo. |
@@ -53,6 +53,7 @@ data:
   duration: 3
 ```
 
+- On a media player the target is limited to **Max level at 100%**; on a `number` fader it isn't.
 - The fade runs in the background, so the automation goes on at once. Add `wait: true` to wait for it to finish.
 - Changing the same channel's volume (slider, up/down, the `number`), muting it, or starting another fade on it stops a running fade. On a linked pair, either side counts.
 

@@ -10,6 +10,10 @@ DEFAULT_PORT: Final = 53000
 CONF_VOLUME_STEP: Final = "volume_step_db"
 CONF_SEND_ENTITIES: Final = "send_entities"
 DEFAULT_VOLUME_STEP: Final = 1.0
+# Media player volume 100% = this fader level in dB (unity by default, for safety).
+CONF_MAX_DB: Final = "max_level_db"
+DEFAULT_MAX_DB: Final = 0.0
+MIN_MAX_DB: Final = -30.0
 
 MIN_DB: Final = -84.0
 MAX_DB: Final = 10.0
