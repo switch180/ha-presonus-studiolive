@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.presonus_studiolive.binary_sensor import (
@@ -59,4 +60,11 @@ async def test_sensors_only_with_option(hass: HomeAssistant, entry: MockConfigEn
     assert clip.attributes["device_class"] == "problem"
     assert sig.attributes["friendly_name"] == "Monitors Signal"
     assert hass.states.get("binary_sensor.test_mixer_aux_6_monitors_signal") is None
-    assert DOMAIN
+    # turning the option off removes them from the registry
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_SIGNAL_SENSORS: False}
+    )
+    await hass.async_block_till_done()
+    reg = er.async_get(hass)
+    assert reg.async_get("binary_sensor.test_mixer_aux_5_6_monitors_signal") is None
+    assert reg.async_get_entity_id("binary_sensor", DOMAIN, "TEST0001_aux_7_clip") is None
