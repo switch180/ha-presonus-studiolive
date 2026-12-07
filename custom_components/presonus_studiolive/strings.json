@@ -2,6 +2,13 @@
   "config": {
     "step": {
       "user": {
+        "title": "Add a StudioLive console",
+        "description": "These consoles were found on your network.",
+        "data": {
+          "device": "Console"
+        }
+      },
+      "manual": {
         "title": "Connect to a StudioLive console",
         "description": "Enter the IP address or host name of your StudioLive Series III console.",
         "data": {
@@ -12,6 +19,10 @@
           "host": "For example 10.0.1.42. Give the console a reserved IP address in your router.",
           "port": "UCNet control port (53000 unless you changed it)."
         }
+      },
+      "discovery_confirm": {
+        "title": "Add {name}?",
+        "description": "A {model} called {name} was found at {host}."
       },
       "reconfigure": {
         "title": "Change the console address",
@@ -27,13 +38,15 @@
     },
     "error": {
       "cannot_connect": "Could not connect to the console. Check the address and that the console is on the network.",
-      "unknown": "Unexpected error"
+      "unknown": "Unexpected error",
+      "no_serial": "The console didn't report its serial number, which identifies it. Update its firmware and try again."
     },
     "abort": {
       "already_configured": "This console is already configured.",
       "reconfigure_successful": "The console address was updated.",
       "wrong_device": "That address belongs to a different console."
-    }
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "step": {
@@ -117,6 +130,13 @@
     },
     "no_fade_target": {
       "message": "Choose at least one StudioLive bus media player or fader to fade."
+    }
+  },
+  "selector": {
+    "device": {
+      "options": {
+        "manual": "Enter an address manually"
+      }
     }
   }
 }

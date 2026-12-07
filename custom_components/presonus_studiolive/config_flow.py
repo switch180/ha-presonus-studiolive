@@ -7,6 +7,7 @@ from typing import Any
 
 import voluptuous as vol
 from aiostudiolive import CannotConnect, StudioLiveClient
+from aiostudiolive.discovery import DiscoveredDevice
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -20,7 +21,12 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
 )
+from homeassistant.helpers.typing import DiscoveryInfoType
 
 from .const import (
     CONF_CLIP_DBFS,
@@ -50,8 +56,13 @@ from .const import (
     MAX_DB,
     MIN_MAX_DB,
 )
+from .discovery import async_discover
 
 _LOGGER = logging.getLogger(__name__)
+
+
+class NoSerial(Exception):
+    """The console didn't report its serial number, which identifies it."""
 
 
 async def _probe(host: str, port: int) -> tuple[str, str]:
@@ -59,11 +70,16 @@ async def _probe(host: str, port: int) -> tuple[str, str]:
     client = StudioLiveClient(host, port, client_name="Home Assistant", auto_reconnect=False)
     try:
         await client.connect(timeout=10)
-        serial = client.serial or host
+        if not client.serial:
+            raise NoSerial
         title = client.get("global/devicename") or client.model or "StudioLive"
-        return serial, str(title)
+        return client.serial, str(title)
     finally:
         await client.close()
+
+
+CONF_DEVICE = "device"
+MANUAL = "manual"
 
 
 def _schema(host: str = "", port: int = DEFAULT_PORT) -> vol.Schema:
@@ -91,25 +107,114 @@ def _number(low: float, high: float, step: float, unit: str) -> vol.All:
 
 
 class StudioLiveConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Handle a config flow."""
+    """Handle a config flow: discovered consoles, or an address typed in."""
 
     VERSION = 1
 
+    def __init__(self) -> None:
+        self._found: dict[str, DiscoveredDevice] = {}
+        self._discovered: DiscoveredDevice | None = None
+
+    async def _create(self, host: str, port: int) -> tuple[ConfigFlowResult | None, str | None]:
+        """Probe and create the entry; returns (result, error)."""
+        try:
+            serial, title = await _probe(host, port)
+        except CannotConnect:
+            return None, "cannot_connect"
+        except NoSerial:
+            return None, "no_serial"
+        except Exception:
+            _LOGGER.exception("Unexpected error")
+            return None, "unknown"
+        await self.async_set_unique_id(serial)
+        self._abort_if_unique_id_configured(updates={CONF_HOST: host, CONF_PORT: port})
+        return self.async_create_entry(title=title, data={CONF_HOST: host, CONF_PORT: port}), None
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """List the consoles found on the network; or go straight to the address form."""
+        if user_input is not None:
+            choice = user_input[CONF_DEVICE]
+            if choice == MANUAL:
+                return await self.async_step_manual()
+            device = self._found[choice]
+            result, error = await self._create(device.host, DEFAULT_PORT)
+            if result is not None:
+                return result
+            return await self.async_step_manual(errors={"base": error or "unknown"})
+
+        configured = self._async_current_ids(include_ignore=False)
+        found = await async_discover(self.hass)
+        self._found = {d.serial: d for d in found if d.serial not in configured}
+        if not self._found:
+            return await self.async_step_manual()
+        options = [
+            SelectOptionDict(value=d.serial, label=f"{d.name} ({d.model}, {d.host})")
+            for d in self._found.values()
+        ]
+        options.append(SelectOptionDict(value=MANUAL, label=MANUAL))
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_DEVICE): SelectSelector(
+                        SelectSelectorConfig(
+                            options=options,
+                            mode=SelectSelectorMode.LIST,
+                            translation_key="device",
+                        )
+                    )
+                }
+            ),
+        )
+
+    async def async_step_manual(
+        self, user_input: dict[str, Any] | None = None, errors: dict[str, str] | None = None
+    ) -> ConfigFlowResult:
+        errors = dict(errors or {})
+        if user_input is not None:
+            result, error = await self._create(user_input[CONF_HOST], user_input[CONF_PORT])
+            if result is not None:
+                return result
+            errors["base"] = error or "unknown"
+        return self.async_show_form(step_id="manual", data_schema=_schema(), errors=errors)
+
+    async def async_step_integration_discovery(
+        self, discovery_info: DiscoveryInfoType
+    ) -> ConfigFlowResult:
+        """A console announced itself; follow its address if it's already set up."""
+        device = DiscoveredDevice(
+            host=discovery_info[CONF_HOST],
+            model=discovery_info["model"],
+            serial=discovery_info["serial"],
+            name=discovery_info["name"],
+        )
+        await self.async_set_unique_id(device.serial)
+        self._abort_if_unique_id_configured(updates={CONF_HOST: device.host})
+        self._discovered = device
+        self.context["title_placeholders"] = {"name": device.name}
+        return await self.async_step_discovery_confirm()
+
+    async def async_step_discovery_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        assert self._discovered is not None
+        device = self._discovered
         errors: dict[str, str] = {}
         if user_input is not None:
-            try:
-                serial, title = await _probe(user_input[CONF_HOST], user_input[CONF_PORT])
-            except CannotConnect:
-                errors["base"] = "cannot_connect"
-            except Exception:
-                _LOGGER.exception("Unexpected error")
-                errors["base"] = "unknown"
-            else:
-                await self.async_set_unique_id(serial)
-                self._abort_if_unique_id_configured(updates=user_input)
-                return self.async_create_entry(title=title, data=user_input)
-        return self.async_show_form(step_id="user", data_schema=_schema(), errors=errors)
+            result, error = await self._create(device.host, DEFAULT_PORT)
+            if result is not None:
+                return result
+            errors["base"] = error or "unknown"
+        self._set_confirm_only()
+        return self.async_show_form(
+            step_id="discovery_confirm",
+            description_placeholders={
+                "name": device.name,
+                "model": device.model,
+                "host": device.host,
+            },
+            errors=errors,
+        )
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -121,6 +226,8 @@ class StudioLiveConfigFlow(ConfigFlow, domain=DOMAIN):
                 serial, _title = await _probe(user_input[CONF_HOST], user_input[CONF_PORT])
             except CannotConnect:
                 errors["base"] = "cannot_connect"
+            except NoSerial:
+                errors["base"] = "no_serial"
             except Exception:
                 _LOGGER.exception("Unexpected error")
                 errors["base"] = "unknown"

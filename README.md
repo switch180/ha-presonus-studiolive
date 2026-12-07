@@ -27,7 +27,7 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 1. In Home Assistant open **Marketplace** (formerly HACS) → ⋮ → **Custom repositories**.
 2. Add `https://github.com/switch180/ha-presonus-studiolive`, type **Integration**.
 3. Install **PreSonus StudioLive**, then restart Home Assistant.
-4. **Settings → Devices & services → Add integration → PreSonus StudioLive** and enter the console's IP address. Give the console a reserved IP address in your router.
+4. The console is discovered automatically: **Settings → Devices & services** shows it; select **Add**. Or **Add integration → PreSonus StudioLive** and pick it from the list, or enter its IP address. If its address changes, Home Assistant follows it.
 
 ## Removal
 

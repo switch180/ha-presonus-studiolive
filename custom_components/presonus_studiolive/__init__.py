@@ -18,6 +18,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from .const import CARD_URL, DEFAULT_PORT, DOMAIN
+from .discovery import async_start_discovery
 from .hub import StudioLiveHub
 from .meters import MeterHub, async_register_websocket
 from .selection import async_remove_unselected, selected_kinds, sends_enabled
@@ -50,6 +51,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}")
     async_register_websocket(hass)
     async_setup_services(hass)
+    async_start_discovery(hass)
     return True
 
 

@@ -13,9 +13,11 @@
 
 ## Add the console
 
-**Settings → Devices & services → Add integration → PreSonus StudioLive**. Enter the console's IP address. Leave the port at 53000.
+Home Assistant finds StudioLive consoles on your network by itself (they announce themselves over UDP port 47809): a **Discovered** card appears under **Settings → Devices & services**. Select **Add**.
 
-The console's serial number identifies it, so an address change can be fixed with **Reconfigure** without losing entities.
+You can also go to **Settings → Devices & services → Add integration → PreSonus StudioLive**. It lists the consoles it finds; pick yours, or choose **Enter an address manually** and type its IP address (leave the port at 53000).
+
+The console's serial number identifies it. If the console gets a new IP address, Home Assistant follows it automatically the next time it hears the console (within 15 minutes); **Reconfigure** also changes the address. Removing the integration and adding the console again brings back the same device and entity IDs, so dashboards and automations keep working.
 
 ## Options
 
