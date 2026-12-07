@@ -17,7 +17,7 @@ Each strip has:
 - a vertical fader, with unity (0 dB) marked;
 - live level meters beside the fader: a level bar and a peak marker, from −60 dB to full scale. Main shows left and right; a linked pair shows both sides;
 - a mute button, which turns red when muted;
-- the bus name;
+- the bus name (its device name, e.g. "Monitors"; set `name:` per entity to override);
 - a "linked pair" label for stereo pairs.
 
 The card's faders cover the console's full range, up to +10 dB, whatever the **Max level at 100%** option is. While you drag a fader, the card sends up to 10 updates a second, then the final value when you let go.

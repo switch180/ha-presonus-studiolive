@@ -10,7 +10,8 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 
 ## Features
 
-- **A device and a media player for each output bus** (Main, Aux, FX, Subgroups), named as on the console ("Monitors", "Sub"), so you can put speakers in areas. Volume (100% = unity by default), volume up/down in 1 dB steps (configurable), mute, and on/off (off = mute) so "turn off the monitors" works with Assist. A linked stereo pair such as Aux 5/6 is one device.
+- **Discovered automatically**, and identified by serial number, so a new IP address is followed and removing/re-adding keeps entity IDs.
+- **A device and a media player for each output bus** (Main, Aux, FX, Subgroups), named as on the console ("Monitors", "Sub"), so you can put speakers in areas. Volume (100% = unity by default), volume up/down in 1 dB steps (configurable), mute, and on/off: off = muted or fader at −∞, otherwise playing (or idle when signal sensing hears silence). "Turn off the monitors" works with Assist. A linked stereo pair such as Aux 5/6 is one device.
 - **Choose what you get:** Main, the aux buses and mute groups by default; inputs, FX, subgroups, DCAs and sends are checkboxes in the options.
 - **Fader volume in dB** (number) for every input, return, bus and DCA. **Mute** (switch) for every channel and bus. **Solo** for inputs, returns, aux buses, subgroups and DCAs (disabled by default), plus a **Solo active** sensor.
 - **Mute groups 1-8** (switches), named as on the console.
@@ -18,8 +19,9 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 - **Preamp gain** for analog inputs (disabled by default; unavailable when the input source is digital).
 - **Per-input send levels and send on/off** to each aux mix (an option, off by default).
 - **Project and scene recall** (select), plus loaded project and scene sensors and a connection sensor.
+- **Connection status without notifications:** a Connection sensor with `since`, an **Offline since** timestamp sensor, clear log lines, and optionally a Repairs issue after a long outage.
 - **`presonus_studiolive.fade`** action: fade a bus or fader to a level in dB over a time, in the background. A manual change stops it.
-- **StudioLive mixer card**: vertical faders with dB readout, live level meters, mute buttons and linked-pair labels. It is bundled and registered automatically.
+- **StudioLive mixer card**: vertical faders with dB readout (the full range up to +10 dB, whatever the volume cap), live level meters, mute buttons and linked-pair labels. It is bundled and registered automatically.
 - **Live meters stay out of your database.** The card gets them over Home Assistant's websocket, not as entity states. Optional once-a-second meter sensors are disabled by default.
 
 ## Installation (Marketplace / HACS custom repository)
@@ -31,7 +33,7 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 
 ## Options
 
-Under **Settings → Devices & services → PreSonus StudioLive → Configure**: volume step, **Max level at 100%** (0 dB), **Turning a bus off mutes it** (on), which channel types get entities, and signal/clip sensors with their thresholds. One setting is **YAML-only**: `turn_on_default_db` (−40 dB), the level a bus at −∞ is turned on to when its previous level is unknown. See [Installation](https://switch180.github.io/ha-presonus-studiolive/install/#options).
+Under **Settings → Devices & services → PreSonus StudioLive → Configure**: volume step, **Max level at 100%** (0 dB), **Turning a bus off mutes it** (on), which channel types get entities, signal/clip sensors with their thresholds, and **Report a long outage in Repairs** (off). One setting is **YAML-only**: `turn_on_default_db` (−40 dB), the level a bus at −∞ is turned on to when its previous level is unknown. See [Installation](https://switch180.github.io/ha-presonus-studiolive/install/#options).
 
 ## Removal
 
@@ -50,6 +52,10 @@ entities:
   - media_player.studiolive_24r_aux_5_6_monitors
   - media_player.studiolive_24r_aux_7_sub
 ```
+
+## Documentation
+
+[Installation and options](https://switch180.github.io/ha-presonus-studiolive/install/) · [Entities, states and Assist](https://switch180.github.io/ha-presonus-studiolive/entities/) · [Mixer card](https://switch180.github.io/ha-presonus-studiolive/card/) · [Automations](https://switch180.github.io/ha-presonus-studiolive/automations/) · [Troubleshooting](https://switch180.github.io/ha-presonus-studiolive/troubleshooting/)
 
 ## Terminology
 
