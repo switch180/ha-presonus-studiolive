@@ -48,9 +48,8 @@ async def test_mute_and_volume_step(
         "media_player", "volume_mute", {"entity_id": AUX56, "is_volume_muted": True}, blocking=True
     )
     await _wait(lambda: mixer.values["aux/ch6/mute"] == 1.0)
-    await hass.async_block_till_done()
+    await _wait(lambda: hass.states.get("switch.test_mixer_aux_6_monitors_mute").state == "on")
     assert hass.states.get(AUX56).attributes["is_volume_muted"] is True
-    assert hass.states.get("switch.test_mixer_aux_6_monitors_mute").state == "on"
 
     before = hass.states.get(AUX7).attributes["volume_db"]
     await hass.services.async_call("media_player", "volume_up", {"entity_id": AUX7}, blocking=True)
@@ -134,3 +133,20 @@ async def test_scene_select(hass: HomeAssistant, entry: MockConfigEntry, mixer: 
         blocking=True,
     )
     await _wait(lambda: any(p.code == "JM" and b"scene1.scn" in p.payload for p in mixer.received))
+
+
+async def test_rapid_updates_are_coalesced(
+    hass: HomeAssistant, entry: MockConfigEntry, mixer: FakeMixer
+) -> None:
+    writes: list[str] = []
+    hass.bus.async_listen(
+        "state_changed",
+        lambda ev: writes.append(ev.data["entity_id"]) if ev.data["entity_id"] == AUX7 else None,
+    )
+    for i in range(30):  # a fast fader drag from the console
+        await mixer.apply("aux/ch7/volume", 0.3 + i * 0.01, exclude=None)
+    await _wait(
+        lambda: hass.states.get(AUX7).attributes["volume_level"] == pytest.approx(0.59, abs=1e-3)
+    )
+    await hass.async_block_till_done()
+    assert len(writes) < 10

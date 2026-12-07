@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections import defaultdict
 from collections.abc import Callable
@@ -15,6 +16,10 @@ from .const import CHANNEL_KINDS
 _LOGGER = logging.getLogger(__name__)
 
 Listener = Callable[[], None]
+
+# Console updates can arrive at ~60 Hz while a fader is dragged; entity state writes are
+# coalesced to at most this rate (latest value wins).
+COALESCE_SECONDS = 0.05
 
 
 @dataclass(slots=True)
@@ -38,6 +43,8 @@ class StudioLiveHub:
     _path_listeners: dict[str, list[Listener]] = field(default_factory=lambda: defaultdict(list))
     _all_listeners: list[Listener] = field(default_factory=list)
     _unsubs: list[Callable[[], None]] = field(default_factory=list)
+    _pending: dict[int, Listener] = field(default_factory=dict)
+    _flush_handle: asyncio.TimerHandle | None = None
 
     def start(self) -> None:
         self._unsubs.append(self.client.on_change(self._on_change))
@@ -47,20 +54,40 @@ class StudioLiveHub:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        if self._flush_handle is not None:
+            self._flush_handle.cancel()
+            self._flush_handle = None
+        self._pending.clear()
+
+    def _queue(self, listener: Listener) -> None:
+        self._pending[id(listener)] = listener
+        if self._flush_handle is None:
+            self._flush_handle = asyncio.get_running_loop().call_later(
+                COALESCE_SECONDS, self._flush
+            )
+
+    def _flush(self) -> None:
+        self._flush_handle = None
+        pending, self._pending = self._pending, {}
+        for listener in pending.values():
+            try:
+                listener()
+            except Exception:
+                _LOGGER.exception("Entity update failed")
 
     def _on_change(self, path: str, _value: Any) -> None:
         if not path:  # full state reload
             self._notify_all()
             return
         for listener in self._path_listeners.get(path, ()):
-            listener()
+            self._queue(listener)
 
     def _notify_all(self) -> None:
         for listeners in list(self._path_listeners.values()):
             for listener in listeners:
-                listener()
+                self._queue(listener)
         for listener in self._all_listeners:
-            listener()
+            self._queue(listener)
 
     def listen(self, paths: list[str] | None, listener: Listener) -> Callable[[], None]:
         """Call ``listener`` when any of ``paths`` changes (None: any full refresh)."""
