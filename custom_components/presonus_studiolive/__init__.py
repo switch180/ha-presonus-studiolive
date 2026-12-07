@@ -1,0 +1,76 @@
+"""The PreSonus StudioLive integration."""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+from aiostudiolive import CannotConnect, StudioLiveClient
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_HOST, CONF_PORT, Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+
+from .const import CARD_URL, DEFAULT_PORT, DOMAIN
+from .hub import StudioLiveHub
+
+_LOGGER = logging.getLogger(__name__)
+
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.MEDIA_PLAYER,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+type StudioLiveConfigEntry = ConfigEntry[StudioLiveHub]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Serve and register the bundled Lovelace mixer card."""
+    card = Path(__file__).parent / "frontend" / "studiolive-mixer-card.js"
+    await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(card), True)])
+    if "frontend" in hass.config.components:
+        add_extra_js_url(hass, CARD_URL)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> bool:
+    """Connect to the console."""
+    client = StudioLiveClient(
+        entry.data[CONF_HOST],
+        entry.data.get(CONF_PORT, DEFAULT_PORT),
+        client_name="Home Assistant",
+    )
+    try:
+        await client.connect()
+    except CannotConnect as err:
+        raise ConfigEntryNotReady(f"Cannot connect to {entry.data[CONF_HOST]}") from err
+
+    hub = StudioLiveHub(client, client.serial or entry.unique_id or entry.entry_id)
+    hub.start()
+    entry.runtime_data = hub
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_reload))
+    return True
+
+
+async def _async_reload(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> bool:
+    """Disconnect."""
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        entry.runtime_data.stop()
+        await entry.runtime_data.client.close()
+    return unloaded

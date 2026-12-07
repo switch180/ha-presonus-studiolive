@@ -1,0 +1,48 @@
+# PreSonus StudioLive for Home Assistant
+
+[![CI](https://github.com/switch180/ha-presonus-studiolive/actions/workflows/ci.yml/badge.svg)](https://github.com/switch180/ha-presonus-studiolive/actions/workflows/ci.yml)
+[![Validate](https://github.com/switch180/ha-presonus-studiolive/actions/workflows/validate.yml/badge.svg)](https://github.com/switch180/ha-presonus-studiolive/actions/workflows/validate.yml)
+[![Docs](https://img.shields.io/badge/docs-github.io-blue)](https://switch180.github.io/ha-presonus-studiolive/)
+
+Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32S, 32SC, 32SX, 64S) from Home Assistant over your local network. Changes from the console, Universal Control or UC Surface show up in Home Assistant immediately (local push).
+
+> Not affiliated with or endorsed by PreSonus Audio Electronics or Fender.
+
+## Features
+
+- **Media player for each output bus** (Main, Aux, FX, Subgroups): volume slider, volume up/down in 1 dB steps (configurable), and mute. A linked stereo pair such as Aux 5/6 is one entity.
+- **Fader volume in dB** (number) for every input, return, bus and DCA. **Mute** (switch) for every channel and bus. **Solo** (disabled by default).
+- **Preamp gain** for analog inputs (disabled by default; unavailable when the input source is digital).
+- **Per-input send levels and send on/off** to each aux mix (an option, off by default).
+- **Project and scene recall** (select), plus loaded project and scene sensors and a connection sensor.
+- **`presonus_studiolive.fade`** service: fade a bus to a level in dB over a time.
+- **StudioLive mixer card**: vertical faders with dB readout, mute buttons and linked-pair labels. It is bundled and registered automatically.
+
+## Installation (Marketplace / HACS custom repository)
+
+1. In Home Assistant open **Marketplace** (formerly HACS) → ⋮ → **Custom repositories**.
+2. Add `https://github.com/switch180/ha-presonus-studiolive`, type **Integration**.
+3. Install **PreSonus StudioLive**, then restart Home Assistant.
+4. **Settings → Devices & services → Add integration → PreSonus StudioLive** and enter the console's IP address. Give the console a reserved IP address in your router.
+
+## Mixer card
+
+```yaml
+type: custom:studiolive-mixer-card
+title: Speakers
+entities:
+  - media_player.studiolive_24r_aux_5_6_monitors
+  - media_player.studiolive_24r_aux_7_sub
+```
+
+## Terminology
+
+**Volume** is the fader level. **Preamp gain** is input gain staging. **Send level** is how much of an input goes into an aux mix. They are separate entities.
+
+## Library
+
+The protocol work is done by [aiostudiolive](https://github.com/switch180/aiostudiolive), built on the reverse-engineering of [featherbear/presonus-studiolive-api](https://github.com/featherbear/presonus-studiolive-api).
+
+## License
+
+MIT

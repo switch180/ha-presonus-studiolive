@@ -1,0 +1,8 @@
+{
+  "name": "PreSonus StudioLive",
+  "homeassistant": "2026.10.0",
+  "hacs": "2.0.5",
+  "zip_release": true,
+  "filename": "presonus_studiolive.zip",
+  "render_readme": true
+}

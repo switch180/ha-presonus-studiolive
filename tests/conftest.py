@@ -1,0 +1,54 @@
+"""Fixtures: a FakeMixer console and a configured entry."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from typing import Any
+
+import pytest
+from aiostudiolive.testing import FakeMixer
+from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.presonus_studiolive.const import DOMAIN
+
+
+@pytest.fixture(autouse=True)
+def auto_enable_custom_integrations(enable_custom_integrations: Any) -> None:
+    """Load integrations from custom_components."""
+
+
+@pytest.fixture(autouse=True)
+def allow_sockets(socket_enabled: Any) -> None:
+    """The fake console listens on a local TCP socket."""
+
+
+@pytest.fixture
+def expected_lingering_tasks() -> bool:
+    """Client reconnect/keepalive tasks may outlive a failed test's teardown."""
+    return True
+
+
+@pytest.fixture
+async def mixer() -> AsyncIterator[FakeMixer]:
+    m = FakeMixer()
+    await m.start()
+    yield m
+    await m.stop()
+
+
+@pytest.fixture
+async def entry(hass: HomeAssistant, mixer: FakeMixer) -> AsyncIterator[MockConfigEntry]:
+    e = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="TEST0001",
+        title="Test Mixer",
+        data={CONF_HOST: "127.0.0.1", CONF_PORT: mixer.port},
+    )
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    await hass.async_block_till_done()
+    yield e
+    await hass.config_entries.async_unload(e.entry_id)
+    await hass.async_block_till_done()

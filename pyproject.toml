@@ -1,0 +1,31 @@
+[project]
+name = "ha-presonus-studiolive"
+version = "0.0.0"
+requires-python = ">=3.14"
+
+[dependency-groups]
+test = [
+  "pytest-homeassistant-custom-component==0.13.375",
+  "aiostudiolive @ https://github.com/switch180/aiostudiolive/releases/download/v0.1.0a1/aiostudiolive-0.1.0a1-py3-none-any.whl",
+]
+lint = ["ruff==0.17.6"]
+docs = ["mkdocs-material==9.8.2"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S", "SIM", "ASYNC", "RUF", "PT", "C4", "PIE", "RET"]
+ignore = ["ASYNC109", "S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ASYNC110", "PT018", "E501", "S"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["custom_components"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

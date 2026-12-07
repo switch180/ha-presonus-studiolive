@@ -1,0 +1,3 @@
+pytest-homeassistant-custom-component==0.13.375
+aiostudiolive @ https://github.com/switch180/aiostudiolive/releases/download/v0.1.0a1/aiostudiolive-0.1.0a1-py3-none-any.whl
+ruff==0.17.6

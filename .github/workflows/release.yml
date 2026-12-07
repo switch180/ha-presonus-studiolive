@@ -1,0 +1,135 @@
+name: Release
+
+# Pushing a v* tag releases it. A merged dependency PR (Dependabot, label "dependencies") on main
+# gets the next minor tag here and is released by the same run (a tag pushed with GITHUB_TOKEN
+# would not start another workflow). The release zip carries manifest.json with the tag's version;
+# nothing is committed to main.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)release, e.g. v0.2.0
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Decide what to release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      tag: ${{ steps.decide.outputs.tag }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT}" = "workflow_dispatch" ]; then
+            tag="${INPUT_TAG}"
+          elif [ "${REF_TYPE}" = "tag" ]; then
+            tag="${REF_NAME}"
+          else
+            pr=$(gh api "repos/${GH_REPO}/commits/${SHA}/pulls" --jq '[.[] | select(.merged_at != null)][0]')
+            author=$(jq -r '.user.login // ""' <<<"${pr:-null}")
+            labels=$(jq -r '[.labels[]?.name] | join(",")' <<<"${pr:-null}")
+            if [ "${author}" != "dependabot[bot]" ] || [[ ",${labels}," != *",dependencies,"* ]]; then
+              echo "Not a merged dependency PR; nothing to release."
+              exit 0
+            fi
+            last=$(gh api "repos/${GH_REPO}/tags" --paginate --jq '.[].name' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)
+            if [ -z "${last}" ]; then
+              echo "No stable tag yet; cut the first release by hand."
+              exit 0
+            fi
+            IFS=. read -r major minor _ <<<"${last#v}"
+            tag="v${major}.$((minor + 1)).0"
+            gh api "repos/${GH_REPO}/git/refs" -f ref="refs/tags/${tag}" -f sha="${SHA}" >/dev/null
+            echo "Tagged ${tag} at ${SHA} after dependency PR merge."
+          fi
+          if ! [[ "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]]; then
+            echo "::error::Refusing to release malformed tag '${tag}'"
+            exit 1
+          fi
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+
+  release:
+    name: Build zip and publish release
+    needs: plan
+    if: needs.plan.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.plan.outputs.tag }}
+          persist-credentials: false
+      - name: Build presonus_studiolive.zip
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          cd custom_components/presonus_studiolive
+          jq --arg v "${TAG#v}" '.version = $v' manifest.json > manifest.tmp && mv manifest.tmp manifest.json
+          find . -name '__pycache__' -prune -exec rm -rf {} +
+          zip -qr "${GITHUB_WORKSPACE}/presonus_studiolive.zip" .
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          pre=()
+          [[ "${TAG}" =~ (a|b|rc)[0-9]+$ ]] && pre=(--prerelease)
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" presonus_studiolive.zip --clobber
+          else
+            gh release create "${TAG}" presonus_studiolive.zip --verify-tag --generate-notes "${pre[@]}"
+          fi
+
+  docs:
+    name: Publish docs
+    needs: [plan, release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.plan.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m pip install -r requirements_docs.txt
+      - run: mkdocs build --strict
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

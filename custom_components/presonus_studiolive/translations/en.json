@@ -1,0 +1,46 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to a StudioLive console",
+        "description": "Enter the IP address or host name of your StudioLive Series III console.",
+        "data": {"host": "Host", "port": "Port"},
+        "data_description": {"host": "For example 10.0.1.42. Give the console a reserved IP address in your router.", "port": "UCNet control port (53000 unless you changed it)."}
+      },
+      "reconfigure": {
+        "title": "Change the console address",
+        "data": {"host": "Host", "port": "Port"}
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the console. Check the address and that the console is on the network.",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "This console is already configured.",
+      "reconfigure_successful": "The console address was updated.",
+      "wrong_device": "That address belongs to a different console."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "StudioLive options",
+        "data": {
+          "volume_step_db": "Volume up/down step (dB)",
+          "send_entities": "Create per-input send entities (many entities, disabled by default)"
+        }
+      }
+    }
+  },
+  "services": {
+    "fade": {
+      "name": "Fade",
+      "description": "Fade a bus fader to a level over time.",
+      "fields": {
+        "volume_db": {"name": "Level", "description": "Target fader level in dB."},
+        "duration": {"name": "Duration", "description": "Fade time in seconds."}
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+# Dependency updates. Merged update PRs (label "dependencies") trigger an automatic minor release
+# (workflows/release.yml); failing ones are handed to Copilot (workflows/copilot-maintain.yml).
+# aiostudiolive is pinned in both requirements_test.txt and manifest.json: when Dependabot bumps
+# the test pin, the same PR must bump manifest.json (Copilot instructions cover this).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+    labels: [dependencies, github-actions]
+    groups:
+      actions:
+        patterns: ["*"]
+    cooldown:
+      default-days: 3
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: daily
+    labels: [dependencies, python]
+    groups:
+      aiostudiolive:
+        patterns: ["aiostudiolive"]
+      test-tools:
+        patterns: ["*"]
+        exclude-patterns: ["aiostudiolive"]
+    cooldown:
+      default-days: 1

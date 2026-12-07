@@ -1,0 +1,25 @@
+{
+  "domain": "presonus_studiolive",
+  "name": "PreSonus StudioLive",
+  "after_dependencies": [
+    "frontend"
+  ],
+  "codeowners": [
+    "@switch180"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
+  "documentation": "https://switch180.github.io/ha-presonus-studiolive/",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/switch180/ha-presonus-studiolive/issues",
+  "loggers": [
+    "aiostudiolive"
+  ],
+  "requirements": [
+    "aiostudiolive @ https://github.com/switch180/aiostudiolive/releases/download/v0.1.0a1/aiostudiolive-0.1.0a1-py3-none-any.whl"
+  ],
+  "version": "0.0.0"
+}
