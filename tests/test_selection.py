@@ -80,8 +80,9 @@ async def test_add_and_remove_categories(
         default_entry,
         **{CONF_INPUTS: True, CONF_FX: True, CONF_SUBGROUPS: True, CONF_DCAS: True},
     )
-    # the fake console only has inputs, aux buses and main
-    assert _kinds(hass, default_entry) == {"line", "main", "aux"}
+    # every channel type the fake console has is created now
+    kinds = _kinds(hass, default_entry)
+    assert {"line", "main", "aux"} <= kinds <= default_entry.runtime_data.kinds
     assert default_entry.runtime_data.kinds >= {"fxbus", "fxreturn", "sub", "filtergroup"}
     assert hass.states.get("number.test_mixer_ch_1_volume") is not None
 

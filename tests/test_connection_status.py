@@ -131,3 +131,47 @@ async def test_no_detectors_without_meters(hass: HomeAssistant, entry: MockConfi
     hub.start_detectors()
     assert hub.detectors == {}
     hub.meters.running = True
+
+
+async def test_loss_reason_and_attempts(
+    hass: HomeAssistant, entry: MockConfigEntry, caplog: pytest.LogCaptureFixture
+) -> None:
+    from aiostudiolive import DisconnectReason
+
+    from custom_components.presonus_studiolive.binary_sensor import Connected
+
+    caplog.set_level(logging.INFO, logger="custom_components.presonus_studiolive")
+    hub = entry.runtime_data
+    client = hub.client
+    with patch.object(client, "connected", False):
+        client.last_disconnect_reason = DisconnectReason.NO_REPLY
+        hub._on_connection(False)
+        await _flush(hass)
+        attrs = hass.states.get(CONN).attributes
+        assert attrs["last_error"] == "Console not answering (network OK)"
+    client.last_disconnect_reason = None
+    client.reconnect_attempts = 3
+    hub._on_connection(True)
+    await _flush(hass)
+    assert any(
+        "Console not answering (network OK)" in r.message and r.levelno == logging.WARNING
+        for r in caplog.records
+    )
+    assert any("(3 attempts)" in r.message for r in caplog.records)
+    attrs = hass.states.get(CONN).attributes
+    assert attrs["last_error"] == "Console not answering (network OK)"  # the last outage's
+    assert attrs["reconnect_attempts"] == 3
+    assert attrs["last_seen"] is not None
+    assert {"last_seen", "reconnect_attempts"} <= Connected._unrecorded_attributes
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["connection"]["last_error"] == "Console not answering (network OK)"
+
+
+def test_every_reason_has_text() -> None:
+    from aiostudiolive import DisconnectReason
+
+    from custom_components.presonus_studiolive.hub import reason_text
+
+    for reason in DisconnectReason:
+        assert reason_text(reason) != "Unknown"
+    assert reason_text(None) == "Unknown"

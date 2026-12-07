@@ -1,4 +1,4 @@
 pytest-homeassistant-custom-component==0.13.375
-aiostudiolive==0.2.0
+aiostudiolive==0.3.0
 ruff==0.17.6
 pytest-cov==7.1.0
