@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
-import contextlib
-
-import voluptuous as vol
 from aiostudiolive import db_to_position
 from homeassistant.components.media_player import (
     MediaPlayerDeviceClass,
@@ -14,17 +10,15 @@ from homeassistant.components.media_player import (
     MediaPlayerState,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
-from .const import BUS_KINDS, CONF_VOLUME_STEP, DEFAULT_VOLUME_STEP, MAX_DB, MIN_DB
-from .entity import ChannelEntity
+from .const import BUS_KINDS, CONF_VOLUME_STEP, DEFAULT_VOLUME_STEP
+from .entity import ChannelEntity, guarded, handle_errors, wait_for_fade
 from .hub import Channel, StudioLiveHub
 
-SERVICE_FADE = "fade"
-ATTR_VOLUME_DB = "volume_db"
-ATTR_DURATION = "duration"
+# Writes go straight to the console over one connection; don't serialise them.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -42,16 +36,6 @@ async def async_setup_entry(
                 continue  # represented by the odd (master) side
             entities.append(BusMediaPlayer(hub, ch, partner, step))
     async_add_entities(entities)
-
-    platform = entity_platform.async_get_current_platform()
-    platform.async_register_entity_service(
-        SERVICE_FADE,
-        {
-            vol.Required(ATTR_VOLUME_DB): vol.All(vol.Coerce(float), vol.Range(MIN_DB, MAX_DB)),
-            vol.Optional(ATTR_DURATION, default=2.0): vol.All(vol.Coerce(float), vol.Range(0, 60)),
-        },
-        "async_fade",
-    )
 
 
 class BusMediaPlayer(ChannelEntity, MediaPlayerEntity):
@@ -73,7 +57,6 @@ class BusMediaPlayer(ChannelEntity, MediaPlayerEntity):
         super().__init__(hub, channel, "bus", paths)
         self.partner = partner
         self._step_db = step_db
-        self._fade_task: asyncio.Task[None] | None = None
 
     @property
     def name(self) -> str:
@@ -107,39 +90,42 @@ class BusMediaPlayer(ChannelEntity, MediaPlayerEntity):
             attrs["linked_with"] = self.partner.path
         return attrs
 
+    @handle_errors
     async def async_set_volume_level(self, volume: float) -> None:
-        await self._cancel_fade()
+        self.cancel_fades()
         await self.hub.client.set_volume(self.channel.path, volume)
         self.async_write_ha_state()
 
+    @handle_errors
     async def async_volume_up(self) -> None:
+        self.cancel_fades()
         await self.hub.client.step_volume_db(self.channel.path, self._step_db)
         self.async_write_ha_state()
 
+    @handle_errors
     async def async_volume_down(self) -> None:
+        self.cancel_fades()
         await self.hub.client.step_volume_db(self.channel.path, -self._step_db)
         self.async_write_ha_state()
 
+    @handle_errors
     async def async_mute_volume(self, mute: bool) -> None:
+        self.cancel_fades()
         await self.hub.client.set_mute(self.channel.path, mute)
         self.async_write_ha_state()
 
-    async def _cancel_fade(self) -> None:
-        task, self._fade_task = self._fade_task, None
-        if task is not None and not task.done():
-            task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
-
-    async def async_fade(self, volume_db: float, duration: float) -> None:
-        """Fade to a level; a new fade or volume change replaces a running one."""
-        await self._cancel_fade()
-        self._fade_task = asyncio.create_task(
-            self.hub.client.fade(self.channel.path, db_to_position(volume_db), duration)
+    @handle_errors
+    async def async_fade(self, volume_db: float, duration: float, wait: bool) -> None:
+        """Fade to a level in the background; a new fade or manual change replaces it."""
+        task = self.hub.start_fade(
+            self.channel,
+            guarded(
+                self.hub,
+                self.hub.client.fade(self.channel.path, db_to_position(volume_db), duration),
+            ),
         )
-        with contextlib.suppress(asyncio.CancelledError):
-            await self._fade_task
-        self.async_write_ha_state()
+        if wait:
+            await wait_for_fade(task)
 
     async def async_will_remove_from_hass(self) -> None:
-        await self._cancel_fade()
+        self.cancel_fades()

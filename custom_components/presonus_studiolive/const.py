@@ -7,7 +7,6 @@ from typing import Final
 DOMAIN: Final = "presonus_studiolive"
 DEFAULT_PORT: Final = 53000
 
-CONF_ACCESS_CODE: Final = "access_code"
 CONF_VOLUME_STEP: Final = "volume_step_db"
 CONF_SEND_ENTITIES: Final = "send_entities"
 DEFAULT_VOLUME_STEP: Final = 1.0

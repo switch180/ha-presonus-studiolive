@@ -4,12 +4,25 @@
       "user": {
         "title": "Connect to a StudioLive console",
         "description": "Enter the IP address or host name of your StudioLive Series III console.",
-        "data": {"host": "Host", "port": "Port"},
-        "data_description": {"host": "For example 10.0.1.42. Give the console a reserved IP address in your router.", "port": "UCNet control port (53000 unless you changed it)."}
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "For example 10.0.1.42. Give the console a reserved IP address in your router.",
+          "port": "UCNet control port (53000 unless you changed it)."
+        }
       },
       "reconfigure": {
         "title": "Change the console address",
-        "data": {"host": "Host", "port": "Port"}
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "For example 10.0.1.42. Give the console a reserved IP address in your router.",
+          "port": "UCNet control port (53000 unless you changed it)."
+        }
       }
     },
     "error": {
@@ -36,11 +49,38 @@
   "services": {
     "fade": {
       "name": "Fade",
-      "description": "Fade a bus fader to a level over time.",
+      "description": "Fade a bus or fader to a level over time. A volume change, mute or new fade on the same channel stops it.",
       "fields": {
-        "volume_db": {"name": "Level", "description": "Target fader level in dB."},
-        "duration": {"name": "Duration", "description": "Fade time in seconds."}
+        "volume_db": {
+          "name": "Level",
+          "description": "Target fader level in dB."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Fade time in seconds."
+        },
+        "wait": {
+          "name": "Wait",
+          "description": "Wait for the fade to finish before the action completes. Off by default, so automations continue at once."
+        }
       }
+    }
+  },
+  "exceptions": {
+    "not_connected": {
+      "message": "The mixer is not connected."
+    },
+    "write_failed": {
+      "message": "The mixer did not accept the change: {error}"
+    },
+    "cannot_connect": {
+      "message": "Cannot connect to the mixer at {host}."
+    },
+    "wrong_console": {
+      "message": "A different console answered at {host}. Use Reconfigure to change the address."
+    },
+    "no_fade_target": {
+      "message": "Choose at least one StudioLive bus media player or fader to fade."
     }
   }
 }

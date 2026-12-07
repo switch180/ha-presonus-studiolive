@@ -12,10 +12,13 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
 from .const import CONF_SEND_ENTITIES, MAX_DB, MIN_DB
-from .entity import ChannelEntity
+from .entity import ChannelEntity, guarded, handle_errors, wait_for_fade
 from .hub import Channel, StudioLiveHub
 
 DB = "dB"
+
+# Writes go straight to the console over one connection; don't serialise them.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -54,9 +57,24 @@ class FaderVolume(ChannelEntity, NumberEntity):
         db = self.hub.client.get_volume_db(self.channel.path)
         return None if db is None else round(db, 1)
 
+    @handle_errors
     async def async_set_native_value(self, value: float) -> None:
+        self.cancel_fades()
         await self.hub.client.set_volume_db(self.channel.path, value)
         self.async_write_ha_state()
+
+    @handle_errors
+    async def async_fade(self, volume_db: float, duration: float, wait: bool) -> None:
+        """Fade this fader to a level in the background (presonus_studiolive.fade)."""
+        task = self.hub.start_fade(
+            self.channel,
+            guarded(
+                self.hub,
+                self.hub.client.fade(self.channel.path, db_to_position(volume_db), duration),
+            ),
+        )
+        if wait:
+            await wait_for_fade(task)
 
 
 class PreampGain(ChannelEntity, NumberEntity):
@@ -94,6 +112,7 @@ class PreampGain(ChannelEntity, NumberEntity):
             return None
         return round(self._min + min(1.0, max(0.0, pos)) * (self._max - self._min), 1)
 
+    @handle_errors
     async def async_set_native_value(self, value: float) -> None:
         pos = (value - self._min) / (self._max - self._min)
         await self.hub.client.set_preamp_gain(self.channel.path, pos)
@@ -124,6 +143,7 @@ class SendLevel(ChannelEntity, NumberEntity):
         pos = self.hub.client.get_float(self._key)
         return None if pos is None else round(position_to_db(pos), 1)
 
+    @handle_errors
     async def async_set_native_value(self, value: float) -> None:
         await self.hub.client.set_send_level(
             self.channel.path, self.aux.number, db_to_position(value)

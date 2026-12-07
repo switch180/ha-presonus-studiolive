@@ -79,6 +79,9 @@ class StudioLiveConfigFlow(ConfigFlow, domain=DOMAIN):
                 serial, _title = await _probe(user_input[CONF_HOST], user_input[CONF_PORT])
             except CannotConnect:
                 errors["base"] = "cannot_connect"
+            except Exception:
+                _LOGGER.exception("Unexpected error")
+                errors["base"] = "unknown"
             else:
                 await self.async_set_unique_id(serial)
                 self._abort_if_unique_id_mismatch(reason="wrong_device")

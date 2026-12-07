@@ -10,13 +10,16 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
-from .entity import StudioLiveEntity
+from .entity import StudioLiveEntity, handle_errors
 from .hub import StudioLiveHub
 
 _LOGGER = logging.getLogger(__name__)
 
 PROJECT_PATH = "presets/loaded_project_name"
 SCENE_PATH = "presets/loaded_scene_name"
+
+# Writes go straight to the console over one connection; don't serialise them.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -79,6 +82,7 @@ class ProjectSelect(_PresetSelect):
         self._files = await _list(self.hub, "presets/proj")
         self.async_write_ha_state()
 
+    @handle_errors
     async def async_select_option(self, option: str) -> None:
         await self.hub.client.recall_project(self._files[option])
 
@@ -106,5 +110,6 @@ class SceneSelect(_PresetSelect):
     async def async_update(self) -> None:
         await self._refresh()
 
+    @handle_errors
     async def async_select_option(self, option: str) -> None:
         await self.hub.client.recall_project(self._folder, self._files[option])

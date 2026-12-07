@@ -1,8 +1,10 @@
 fade:
   target:
     entity:
-      integration: presonus_studiolive
-      domain: media_player
+      - integration: presonus_studiolive
+        domain: media_player
+      - integration: presonus_studiolive
+        domain: number
   fields:
     volume_db:
       required: true
@@ -20,3 +22,7 @@ fade:
           max: 60
           step: 0.5
           unit_of_measurement: s
+    wait:
+      default: false
+      selector:
+        boolean:
