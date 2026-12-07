@@ -15,6 +15,8 @@
 
 Home Assistant finds StudioLive consoles on your network by itself (they announce themselves over UDP port 47809): a **Discovered** card appears under **Settings → Devices & services**. Select **Add**.
 
+After the console is found, a last step asks **what to create**: input channels, FX buses and returns, subgroups, DCA groups, per-input sends, and signal/clip sensors. Main, the aux buses and the mute groups are always created. All of these can be changed later under **Configure**.
+
 You can also go to **Settings → Devices & services → Add integration → PreSonus StudioLive**. It lists the consoles it finds; pick yours, or choose **Enter an address manually** and type its IP address (leave the port at 53000).
 
 The console's serial number identifies it. If the console gets a new IP address, Home Assistant follows it automatically the next time it hears the console (within 15 minutes); **Reconfigure** also changes the address. Removing the integration and adding the console again brings back the same device and entity IDs, so dashboards and automations keep working.
@@ -27,10 +29,10 @@ The console's serial number identifies it. If the console gets a new IP address,
 | Max level at 100% | 0 dB | The fader level that a media player volume of 100% stands for. Volume up and fades on a media player stop there. Raise it (up to +10 dB) only if your speakers need the headroom. The mixer card and the dB `number` faders always reach +10 dB. |
 | Turning a bus off mutes it | on | Bus media players support on/off: off = muted, on = unmuted (and back from −∞). They report *off* while muted or at −∞, else *playing*/*idle*; see [Bus media player state](entities.md#bus-media-player-state). Turn it off for the old always-*on* state. |
 | Report a long outage in Repairs | off | Adds an issue under **Settings → Repairs** after 15 minutes without the console, with steps to check; it clears itself when the console is back. No notifications. |
-| Input channels | off | Faders, mutes, solos, preamp gain and meters for the inputs, returns and talkback |
+| Input channels | off | Faders, mutes, solos, preamp gain, meters, and (disabled until you enable them) Fat Channel blocks, high-pass, routing and pan for the inputs, returns and talkback |
 | FX buses and FX returns | off | Media players, faders and mutes for the FX buses, and the FX returns |
 | Subgroups | off | Media players, faders and mutes for the subgroups |
-| DCA groups | off | DCA faders and mutes |
+| DCA groups | off | DCA faders (in dB) and mutes, named as on the console |
 | Per-input send entities | off | Send level and send on/off for every input × aux mix (needs **Input channels**; disabled by default) |
 
 | Signal and clip sensors | off | Signal and Clip binary sensors per output bus, with their thresholds and timings (see [Entities](entities.md#signal-and-clip-sensors)) |

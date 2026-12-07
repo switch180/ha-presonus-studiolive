@@ -12,10 +12,11 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 
 - **Discovered automatically**, and identified by serial number, so a new IP address is followed and removing/re-adding keeps entity IDs.
 - **A device and a media player for each output bus** (Main, Aux, FX, Subgroups), named as on the console ("Monitors", "Sub"), so you can put speakers in areas. Volume (100% = unity by default), volume up/down in 1 dB steps (configurable), mute, and on/off: off = muted or fader at −∞, otherwise playing (or idle when signal sensing hears silence). "Turn off the monitors" works with Assist. A linked stereo pair such as Aux 5/6 is one device.
-- **Choose what you get:** Main, the aux buses and mute groups by default; inputs, FX, subgroups, DCAs and sends are checkboxes in the options.
+- **Choose what you get**, at setup and later under Configure: Main, the aux buses and mute groups always; inputs, FX, subgroups, DCAs, sends and signal/clip sensors are checkboxes.
 - **Fader volume in dB** (number) for every input, return, bus and DCA. **Mute** (switch) for every channel and bus. **Solo** for inputs, returns, aux buses, subgroups and DCAs (disabled by default), plus a **Solo active** sensor.
 - **Mute groups 1-8** (switches), named as on the console.
 - **Signal and clip sensors** per bus (an option): "audio present" and "clipped" binary sensors for automations, plus a blueprint that mutes a bus or switches off an amp after silence.
+- **Fat Channel** gate/compressor/EQ/limiter on/off, **high-pass** filter and **routing** to main and subgroups for inputs; read-only **pan**, send pan, **talkback**, **monitor level** and **SD recorder** status; firmware, connection state and round-trip diagnostics.
 - **Preamp gain** for analog inputs (disabled by default; unavailable when the input source is digital).
 - **Per-input send levels and send on/off** to each aux mix (an option, off by default).
 - **Project and scene recall** (select), plus loaded project and scene sensors and a connection sensor.

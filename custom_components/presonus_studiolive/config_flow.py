@@ -79,6 +79,9 @@ async def _probe(host: str, port: int) -> tuple[str, str]:
         await client.close()
 
 
+# channel types offered at setup, as in the options' Channels section
+SETUP_KEYS = (CONF_INPUTS, CONF_FX, CONF_SUBGROUPS, CONF_DCAS, CONF_SEND_ENTITIES)
+
 CONF_DEVICE = "device"
 MANUAL = "manual"
 
@@ -115,6 +118,7 @@ class StudioLiveConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._found: dict[str, DiscoveredDevice] = {}
         self._discovered: DiscoveredDevice | None = None
+        self._pending: tuple[str, dict[str, Any]] | None = None
 
     async def _create(self, host: str, port: int) -> tuple[ConfigFlowResult | None, str | None]:
         """Probe and create the entry; returns (result, error)."""
@@ -129,7 +133,27 @@ class StudioLiveConfigFlow(ConfigFlow, domain=DOMAIN):
             return None, "unknown"
         await self.async_set_unique_id(serial)
         self._abort_if_unique_id_configured(updates={CONF_HOST: host, CONF_PORT: port})
-        return self.async_create_entry(title=title, data={CONF_HOST: host, CONF_PORT: port}), None
+        self._pending = (title, {CONF_HOST: host, CONF_PORT: port})
+        return await self.async_step_entities(), None
+
+    async def async_step_entities(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose which channel types get entities (changeable later under Configure)."""
+        assert self._pending is not None
+        title, data = self._pending
+        if user_input is not None:
+            return self.async_create_entry(title=title, data=data, options=dict(user_input))
+        return self.async_show_form(
+            step_id="entities",
+            data_schema=vol.Schema(
+                {
+                    **{vol.Optional(key, default=False): bool for key in SETUP_KEYS},
+                    vol.Optional(CONF_SIGNAL_SENSORS, default=False): bool,
+                }
+            ),
+            description_placeholders={"name": title},
+        )
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """List the consoles found on the network; or go straight to the address form."""

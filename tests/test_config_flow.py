@@ -22,6 +22,13 @@ from custom_components.presonus_studiolive.const import (
 FLOW = "custom_components.presonus_studiolive.config_flow"
 
 
+async def _finish(hass: HomeAssistant, result, options: dict | None = None):  # type: ignore[no-untyped-def]
+    """Answer the 'what to create' step that follows a successful probe."""
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "entities"
+    return await hass.config_entries.flow.async_configure(result["flow_id"], options or {})
+
+
 async def test_user_flow(hass: HomeAssistant, mixer: FakeMixer) -> None:
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
@@ -30,6 +37,7 @@ async def test_user_flow(hass: HomeAssistant, mixer: FakeMixer) -> None:
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_HOST: "127.0.0.1", CONF_PORT: mixer.port}
     )
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Test Mixer"
     assert result["result"].unique_id == "TEST0001"
@@ -69,6 +77,7 @@ async def test_user_flow_recovers_after_error(hass: HomeAssistant, mixer: FakeMi
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_HOST: "127.0.0.1", CONF_PORT: mixer.port}
     )
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
 
@@ -86,6 +95,7 @@ async def test_user_flow_unknown_error(hass: HomeAssistant, mixer: FakeMixer) ->
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_HOST: "127.0.0.1", CONF_PORT: mixer.port}
     )
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
 
@@ -162,6 +172,7 @@ async def test_user_flow_lists_discovered(
     result3 = await hass.config_entries.flow.async_configure(
         result2["flow_id"], {CONF_HOST: "127.0.0.1", CONF_PORT: mixer.port}
     )
+    result3 = await _finish(hass, result3)
     assert result3["type"] is FlowResultType.CREATE_ENTRY
     assert result3["result"].unique_id == "TEST0001"
     await hass.async_block_till_done()
@@ -178,6 +189,7 @@ async def test_user_flow_pick_discovered(
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {"device": "TEST0001"}
         )
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {CONF_HOST: "127.0.0.1", CONF_PORT: mixer.port}
     await hass.async_block_till_done()
@@ -198,6 +210,7 @@ async def test_discovery_creates_entry(hass: HomeAssistant, mixer: FakeMixer) ->
     assert result["step_id"] == "discovery_confirm"
     with patch(f"{FLOW}.DEFAULT_PORT", mixer.port):
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await _finish(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["result"].unique_id == "TEST0001"
     await hass.async_block_till_done()
@@ -251,3 +264,22 @@ async def test_startup_scan_offers_console(hass: HomeAssistant, no_discovery) ->
         await hass.async_block_till_done()
     flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     assert [f["context"]["unique_id"] for f in flows] == ["NEW1"]
+
+
+async def test_setup_chooses_dcas(hass: HomeAssistant, mixer: FakeMixer) -> None:
+    from custom_components.presonus_studiolive.const import CONF_DCAS
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: "127.0.0.1", CONF_PORT: mixer.port}
+    )
+    result = await _finish(hass, result, {CONF_DCAS: True})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    entry = result["result"]
+    assert entry.options[CONF_DCAS] is True
+    assert entry.options[CONF_INPUTS] is False
+    await hass.async_block_till_done()
+    assert "filtergroup" in entry.runtime_data.kinds
+    assert "line" not in entry.runtime_data.kinds

@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+import contextlib
+from datetime import datetime, timedelta
+from typing import Any
 
+from aiostudiolive import StudioLiveError
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
-from homeassistant.const import MATCH_ALL, EntityCategory
+from homeassistant.const import MATCH_ALL, PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_track_time_interval
 
 from . import StudioLiveConfigEntry
+from .const import INPUT_KINDS
 from .entity import ChannelEntity, StudioLiveEntity, pin_entity_ids
 from .hub import Channel, StudioLiveHub
+
+PING_INTERVAL = timedelta(minutes=1)
 
 PARALLEL_UPDATES = 0
 
@@ -26,7 +33,20 @@ async def async_setup_entry(
         PathSensor(hub, "loaded_project", "Loaded project", "presets/loaded_project_name"),
         PathSensor(hub, "loaded_scene", "Loaded scene", "presets/loaded_scene_name"),
         OfflineSince(hub, "offline_since", []),
+        ConnectionState(hub, "connection_state", []),
+        Firmware(hub, "firmware", []),
+        RoundTrip(hub, "round_trip", []),
+        MonitorLevel(hub, "monitor_level", ["mastersection/mon_level"]),
+        Recorder(hub, "recorder", RECORDER_PATHS),
     ]
+    entities += [Pan(hub, ch) for ch in hub.all_channels() if ch.kind in INPUT_KINDS]
+    if hub.sends:
+        pairs = [
+            aux
+            for aux in hub.channels("aux")
+            if aux.number % 2 and hub.linked_partner(aux) is not None
+        ]
+        entities += [SendPan(hub, ch, aux) for ch in hub.channels("line") for aux in pairs]
     if hub.meters is not None:
         main = Channel("main", 1)
         entities += [MeterSensor(hub, main, side) for side in ("L", "R")]
@@ -108,3 +128,162 @@ class MeterSensor(ChannelEntity, SensorEntity):
         if value != self._value:
             self._value = value
             self.async_write_ha_state()
+
+
+RECORDER_PATHS = [
+    "sdrecorder/status",
+    "sdrecorder/transport/record",
+    "sdrecorder/transport/currentRecordTime",
+    "sdrecorder/transport/remainingTime",
+]
+
+
+class ConnectionState(StudioLiveEntity, SensorEntity):
+    """connected / connecting / disconnected / closed. Always available."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "connection_state"
+    _legacy_name = "Connection state"
+
+    def __init__(self, hub: StudioLiveHub, key: str, paths: list[str]) -> None:
+        super().__init__(hub, key, paths)
+        self._attr_options = ["connected", "connecting", "disconnected", "closed"]
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self) -> str:
+        return self.hub.client.connection_state
+
+
+class Firmware(StudioLiveEntity, SensorEntity):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "firmware"
+    _legacy_name = "Firmware"
+
+    @property
+    def native_value(self) -> str | None:
+        return self.hub.client.firmware
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        return {"date": self.hub.client.firmware_date}
+
+
+class RoundTrip(StudioLiveEntity, SensorEntity):
+    """Request/response time to the console, measured once a minute while enabled."""
+
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.MILLISECONDS
+    _attr_suggested_display_precision = 0
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+    _attr_translation_key = "round_trip"
+    _legacy_name = "Round trip"
+
+    @property
+    def native_value(self) -> float | None:
+        rtt = self.hub.client.last_rtt
+        return None if rtt is None else round(rtt * 1000, 1)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_track_time_interval(self.hass, self._ping, PING_INTERVAL, name="StudioLive ping")
+        )
+        self.hass.async_create_background_task(self._ping(), "StudioLive ping")
+
+    async def _ping(self, _now: Any = None) -> None:
+        if not self.hub.client.connected:
+            return
+        with contextlib.suppress(StudioLiveError, TimeoutError, OSError):
+            await self.hub.client.ping()
+        self.async_write_ha_state()
+
+
+class MonitorLevel(StudioLiveEntity, SensorEntity):
+    """The console's monitor (headphone/control room) level knob, 0-100 %. Read-only."""
+
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "monitor_level"
+    _legacy_name = "Monitor level"
+
+    @property
+    def native_value(self) -> int | None:
+        v = self.hub.client.get_monitor_level()
+        return None if v is None else round(v * 100)
+
+
+class Recorder(StudioLiveEntity, SensorEntity):
+    """SD recorder status, with times and warnings as attributes. Read-only."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "recorder"
+    _legacy_name = "SD recorder"
+    # the times change every second while recording; keep them out of history
+    _unrecorded_attributes = frozenset({"record_time", "remaining_time"})
+
+    @property
+    def native_value(self) -> str | None:
+        return self.hub.client.recorder_status
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        c = self.hub.client
+        return {
+            "recording": c.is_recording,
+            "record_time": c.recorder_record_time,
+            "remaining_time": c.recorder_remaining_time,
+            "warnings": c.recorder_warnings,
+        }
+
+
+def _pan_percent(value: float | None) -> int | None:
+    """0..1 console pan as -100 (left) .. 0 (centre) .. 100 (right)."""
+    return None if value is None else round((value - 0.5) * 200)
+
+
+class Pan(ChannelEntity, SensorEntity):
+    """A channel's pan, -100 (left) to 100 (right). Read-only."""
+
+    _what = "pan"
+    _attr_translation_key = "pan"
+    _attr_entity_registry_enabled_default = False
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
+        super().__init__(hub, channel, "pan", [f"{channel.path}/pan"])
+
+    @property
+    def native_value(self) -> int | None:
+        return _pan_percent(self.hub.client.get_pan(self.channel.path))
+
+
+class SendPan(ChannelEntity, SensorEntity):
+    """A channel's pan into a stereo aux pair, -100..100. Read-only."""
+
+    _attr_translation_key = "pan"
+    _attr_entity_registry_enabled_default = False
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, hub: StudioLiveHub, channel: Channel, aux: Channel) -> None:
+        self.aux = aux
+        n = aux.number
+        super().__init__(
+            hub, channel, f"send_aux{n}_{n + 1}_pan", [f"{channel.path}/aux{n}{n + 1}_pan"]
+        )
+
+    @property
+    def legacy_name(self) -> str:
+        return f"{self.channel_label} → {self.hub.label(self.aux)} send pan"
+
+    @property
+    def native_value(self) -> int | None:
+        try:
+            return _pan_percent(self.hub.client.get_send_pan(self.channel.path, self.aux.number))
+        except ValueError:  # the pair was unlinked
+            return None

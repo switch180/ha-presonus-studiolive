@@ -24,6 +24,12 @@
         "state": {
           "on": "mdi:alert-octagon"
         }
+      },
+      "talkback": {
+        "default": "mdi:microphone-off",
+        "state": {
+          "on": "mdi:microphone-message"
+        }
       }
     },
     "number": {
@@ -35,6 +41,9 @@
       },
       "send_level": {
         "default": "mdi:arrow-right-bold-box-outline"
+      },
+      "high_pass": {
+        "default": "mdi:filter"
       }
     },
     "select": {
@@ -57,6 +66,24 @@
       },
       "meter": {
         "default": "mdi:chart-bar"
+      },
+      "connection_state": {
+        "default": "mdi:lan"
+      },
+      "firmware": {
+        "default": "mdi:chip"
+      },
+      "round_trip": {
+        "default": "mdi:timer-outline"
+      },
+      "monitor_level": {
+        "default": "mdi:headphones"
+      },
+      "recorder": {
+        "default": "mdi:record-rec"
+      },
+      "pan": {
+        "default": "mdi:pan-horizontal"
       }
     },
     "switch": {
@@ -80,6 +107,12 @@
         "state": {
           "on": "mdi:arrow-right-bold-box"
         }
+      },
+      "fat_channel": {
+        "default": "mdi:tune-variant"
+      },
+      "route": {
+        "default": "mdi:call-split"
       }
     }
   },
