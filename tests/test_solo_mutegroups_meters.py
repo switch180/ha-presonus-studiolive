@@ -197,6 +197,9 @@ async def test_meters_subscribe_unknown_target(
     await client.send_json_auto_id({"type": WS_SUBSCRIBE})
     msg = await client.receive_json()
     assert not msg["success"]
+    await client.send_json_auto_id({"type": WS_SUBSCRIBE, "entry_id": ""})
+    msg = await client.receive_json()
+    assert not msg["success"]
 
 
 async def test_meter_sensors_disabled_by_default(

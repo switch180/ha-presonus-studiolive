@@ -92,6 +92,9 @@ class StudioLiveMixerCard extends HTMLElement {
     this._levels = new Map();       // meter path -> [level_db, peak_db]
     this._meterSubs = [];           // promises of unsubscribe functions
     this._meterKey = "";
+    this._meterGen = 0;             // bumped on every (re)subscribe; stale callbacks are ignored
+    this._meterRetryAt = 0;         // after a failed subscribe, retry no sooner than this
+    this._meterBackoff = 0;
     this._raf = 0;
   }
 
@@ -219,7 +222,7 @@ class StudioLiveMixerCard extends HTMLElement {
       });
     });
     el.append(db, row, mute, name, link);
-    return { el, db, fader, mute, name, link, cfg, meters, bars: [], paths: [] };
+    return { el, db, fader, mute, name, link, cfg, meters, bars: [], paths: [], device: "" };
   }
 
   _send(entity, value, final) {
@@ -261,8 +264,10 @@ class StudioLiveMixerCard extends HTMLElement {
 
   // ------------------------------------------------------------------ meters
   _setMeterPaths(s, paths) {
-    if (paths.length === s.paths.length && paths.every((p, i) => p === s.paths[i])) return;
+    const device = this._hass?.entities?.[s.cfg.entity]?.device_id || "";
+    if (device === s.device && paths.length === s.paths.length && paths.every((p, i) => p === s.paths[i])) return;
     s.paths = paths;
+    s.device = device;
     s.meters.textContent = "";
     s.bars = paths.map((path) => {
       const bar = document.createElement("div");
@@ -273,7 +278,7 @@ class StudioLiveMixerCard extends HTMLElement {
       peak.className = "peak";
       bar.append(mask, peak);
       s.meters.appendChild(bar);
-      return { path, mask, peak };
+      return { key: `${s.device}|${path}`, mask, peak };
     });
     s.meters.classList.toggle("hidden", paths.length === 0);
     this._paintStrip(s);
@@ -292,18 +297,37 @@ class StudioLiveMixerCard extends HTMLElement {
         groups.set(device, g);
       }
     }
-    const wanted = [...groups.values()].map((g) => ({ entity_id: g.entity_id, paths: [...g.paths].sort() }));
+    const wanted = [...groups.entries()].map(([device, g]) => ({
+      device,
+      entity_id: g.entity_id,
+      paths: [...g.paths].sort(),
+    }));
     const key = JSON.stringify(wanted);
-    if (key === this._meterKey && (this._meterSubs.length > 0 || wanted.length === 0)) return;
+    if (key === this._meterKey) {
+      // unchanged: keep healthy subscriptions; after a failure wait for the backoff to pass
+      if (this._meterRetryAt === 0 || Date.now() < this._meterRetryAt) return;
+    }
     this._unsubscribeMeters();
     this._meterKey = key;
     const conn = this._hass.connection;
     if (!conn || typeof conn.subscribeMessage !== "function") return;
+    const gen = this._meterGen;
     for (const w of wanted) {
       const sub = conn
-        .subscribeMessage((msg) => this._onMeters(msg), { type: METER_WS, entity_id: w.entity_id, paths: w.paths })
+        .subscribeMessage((msg) => {
+          if (gen === this._meterGen) this._onMeters(w.device, msg);
+        }, { type: METER_WS, entity_id: w.entity_id, paths: w.paths })
+        .then((unsub) => {
+          if (gen === this._meterGen) this._meterBackoff = 0;
+          return unsub;
+        })
         .catch((err) => {
           console.warn("studiolive-mixer-card: meters unavailable", err && err.message);
+          if (gen === this._meterGen) {
+            // retry on a later hass update, backing off 5 s .. 60 s
+            this._meterBackoff = Math.min(60000, Math.max(5000, this._meterBackoff * 2));
+            this._meterRetryAt = Date.now() + this._meterBackoff;
+          }
           return null;
         });
       this._meterSubs.push(sub);
@@ -316,12 +340,16 @@ class StudioLiveMixerCard extends HTMLElement {
     }
     this._meterSubs = [];
     this._meterKey = "";
+    this._meterRetryAt = 0;
+    this._meterGen += 1;
   }
 
-  _onMeters(msg) {
+  _onMeters(device, msg) {
     if (!msg || typeof msg !== "object") return;
     for (const [path, v] of Object.entries(msg)) {
-      if (Array.isArray(v) && v.length === 2) this._levels.set(path, [Number(v[0]), Number(v[1])]);
+      if (Array.isArray(v) && v.length === 2) {
+        this._levels.set(`${device}|${path}`, [Number(v[0]), Number(v[1])]);
+      }
     }
     if (!this._raf) {
       this._raf = requestAnimationFrame(() => {
@@ -333,7 +361,7 @@ class StudioLiveMixerCard extends HTMLElement {
 
   _paintStrip(s) {
     for (const b of s.bars) {
-      const lv = this._levels.get(b.path);
+      const lv = this._levels.get(b.key);
       const level = lv ? meterPct(lv[0]) : 0;
       const peak = lv ? meterPct(lv[1]) : 0;
       b.mask.style.height = `${100 - level}%`;

@@ -156,7 +156,8 @@ def async_register_websocket(hass: HomeAssistant) -> None:
 
 
 def _resolve_entry_id(hass: HomeAssistant, msg: dict[str, Any]) -> str | None:
-    if entry_id := msg.get("entry_id"):
+    if "entry_id" in msg:
+        entry_id = msg["entry_id"]
         entry = hass.config_entries.async_get_entry(entry_id)
         return entry_id if entry is not None and entry.domain == DOMAIN else None
     reg_entry = er.async_get(hass).async_get(msg["entity_id"])
@@ -168,8 +169,8 @@ def _resolve_entry_id(hass: HomeAssistant, msg: dict[str, Any]) -> str | None:
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_SUBSCRIBE,
-        vol.Exclusive("entry_id", "target"): str,
-        vol.Exclusive("entity_id", "target"): str,
+        vol.Exclusive("entry_id", "target"): vol.All(str, vol.Length(min=1)),
+        vol.Exclusive("entity_id", "target"): vol.All(str, vol.Length(min=1)),
         vol.Optional("paths"): vol.All(
             [vol.All(str, vol.Length(max=64))], vol.Length(max=MAX_PATHS)
         ),
