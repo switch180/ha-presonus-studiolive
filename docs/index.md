@@ -1,11 +1,12 @@
 # PreSonus StudioLive for Home Assistant
 
-Local-push control of PreSonus StudioLive Series III mixers: bus volume and mute as media players, a fader, mute and solo for every channel, mute groups, scene recall, and a bundled mixer card with live meters.
+Local-push control of PreSonus StudioLive Series III mixers. Each output bus (your speakers) is a device with a media player you can turn off (mute), turn down, fade and put in an area; plus faders, mutes and solos, mute groups, scene recall, signal and clip sensors, and a bundled mixer card with live meters. Consoles are discovered automatically.
 
 - [Install it](install.md)
 - [See what entities you get](entities.md)
 - [Add the mixer card](card.md)
 - [Automations, blueprints and card recipes](automations.md)
+- [Troubleshooting](troubleshooting.md)
 
 !!! note
     Not affiliated with or endorsed by PreSonus Audio Electronics or Fender.

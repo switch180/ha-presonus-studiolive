@@ -1,6 +1,6 @@
 # Entities
 
-Entity names come from the channel names on the console, for example "Aux 5 Monitors".
+Names come from the channel names on the console. A bus's entities are named after its device, for example **Monitors** (the media player), **Monitors Aux 5 volume**, **Sub Volume**, **Sub Mute**; input channels keep the console's names, for example **StudioLive 24R Ch 3 Vocal volume**.
 
 ## Devices
 
@@ -12,7 +12,7 @@ By default you get Main, the aux buses, the mute groups and the console-wide ent
 
 | Entity | Per | Notes |
 |---|---|---|
-| `media_player` | Main, each Aux, FX bus and Subgroup | Turning it **off mutes** the bus (both sides of a linked pair) and **on unmutes** it (option **Turning a bus off mutes it**, on by default); see [Bus state](#bus-media-player-state). Volume 100% = the **Max level at 100%** option (0 dB, unity, by default), so voice commands, tiles and Music Assistant can't push the bus into overdrive. Volume up/down steps in dB and stops at that level. Mute. A linked stereo pair is one entity ("Aux 5/6 Monitors"). Attributes: `volume_db`, `max_db`, `is_volume_muted` (also while off), `fader_position` (raw fader 0–1 over the full −84…+10 dB range), `path`, `linked_with`. |
+| `media_player` | Main, each Aux, FX bus and Subgroup | Turning it **off mutes** the bus (both sides of a linked pair) and **on unmutes** it (option **Turning a bus off mutes it**, on by default); see [Bus state](#bus-media-player-state). Volume 100% = the **Max level at 100%** option (0 dB, unity, by default), so voice commands, tiles and Music Assistant can't push the bus into overdrive. Volume up/down steps in dB and stops at that level. Mute. A linked stereo pair is one entity (device "Monitors"). Attributes: `volume_db`, `max_db`, `is_volume_muted` (also while off), `fader_position` (raw fader 0–1 over the full −84…+10 dB range), `path`, `linked_with`. |
 | `number` … volume | every channel and bus | Fader level in dB (−84 to +10). DCA faders are disabled by default. |
 | `switch` … mute | every channel and bus | |
 | `switch` … solo | inputs, returns, FX returns, aux buses, subgroups, DCAs | Disabled by default. Main and FX buses have no solo. |
@@ -49,6 +49,8 @@ recorder:
       - number.studiolive_24r_*
       - media_player.studiolive_24r_*
 ```
+
+Excluding the media players also drops their on/off history; leave that line out if you want to see when the speakers were muted. The Connection, Signal and Clip binary sensors and **Offline since** change only on edges, so they're fine to keep in history.
 
 ## Bus media player state
 
@@ -114,3 +116,8 @@ With **Turning a bus off mutes it** on, these work once the bus media players ar
 - "Turn off the monitors" / "Turn on the sub" (mute / unmute);
 - "Set the monitors to 30%" (100% = **Max level at 100%**);
 - "Turn it down" / "Turn down the living room" (relative volume picks players that are playing, i.e. not muted). Put each bus device in its room's area for area commands.
+
+Notes:
+
+- Assist's relative commands without a name ("turn it down") only pick players that are **playing**. With **Signal and clip sensors** on, a silent bus is *idle*; name it instead ("turn down the monitors").
+- Exposing only the speakers you use (Settings → Voice assistants → Expose) keeps Assist from matching other buses.

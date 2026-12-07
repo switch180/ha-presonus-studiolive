@@ -27,6 +27,14 @@ Marketplace can only install tagged releases, not branches. Don't pin git or arc
 2. Pin exactly that version in `manifest.json` and `requirements_test.txt` (and `pyproject.toml`), e.g. `aiostudiolive==0.3.0a1`, then tag the integration prerelease.
 3. **Never merge an `aN`/`bN`/`rcN` pin to `main`.** Before the PR to `main`, cut a stable library release and pin it.
 
+### If GitHub Actions is down
+
+Releases and their assets can be made without Actions. Build the zip exactly as `release.yml` does (set `version` in `manifest.json` to the tag without the `v`, zip the contents of `custom_components/presonus_studiolive` without `__pycache__` as `presonus_studiolive.zip`), push a new prerelease tag and run `gh release create vX.Y.ZbN presonus_studiolive.zip --prerelease --verify-tag --notes "manual build"`. When Actions is back, the queued Release run uploads the same zip again (`--clobber`).
+
 ## Stable releases
 
-Open a PR from `dev` to `main`. It needs green CI and Validate; Copilot reviews it automatically. Squash-merge it, then tag `vX.Y.Z` on `main`. After the release, reset `dev` to `main`.
+Open a PR from `dev` to `main`. It needs green CI and Validate; Copilot reviews it automatically. Squash-merge it, then tag `vX.Y.Z` on `main`. Put a short "Upgrade notes" section with behaviour changes at the top of the GitHub release (Marketplace shows it). After the release, reset `dev` to `main`.
+
+## Docs
+
+The docs site is published by the release workflow for stable tags only. A docs-only change goes to `main` through a PR and reaches the site with the next stable (patch) release.
