@@ -14,7 +14,7 @@
  *     - media_player.studiolive_24r_aux_5_6_monitors
  *     - media_player.studiolive_24r_aux_7_sub
  */
-const VERSION = "0.3.0";
+const VERSION = "0.3.1";
 const METER_WS = "presonus_studiolive/subscribe_meters";
 const METER_MIN_DB = -60;
 
@@ -40,6 +40,16 @@ function meterPaths(attrs) {
   if (path === "main/ch1") return ["main/ch1/L", "main/ch1/R"];
   if (typeof attrs.linked_with === "string") return [path, attrs.linked_with];
   return [path];
+}
+// Entity name without its device's name ("StudioLive 24R Aux 7 Sub" -> "Aux 7 Sub").
+function stripDevice(hass, entity, name) {
+  const devId = hass.entities?.[entity]?.device_id;
+  const dev = devId ? hass.devices?.[devId] : undefined;
+  const devName = dev ? dev.name_by_user || dev.name : "";
+  if (devName && typeof name === "string" && name.startsWith(`${devName} `) && name.length > devName.length + 1) {
+    return name.slice(devName.length + 1);
+  }
+  return name;
 }
 function fmtDb(db) {
   if (db === null || db === undefined || Number.isNaN(db)) return "–";
@@ -248,7 +258,7 @@ class StudioLiveMixerCard extends HTMLElement {
       s.el.classList.toggle("unavailable", !ok);
       s.fader.disabled = !ok;
       s.mute.disabled = !ok;
-      s.name.textContent = s.cfg.name || a.friendly_name || entity;
+      s.name.textContent = s.cfg.name || stripDevice(this._hass, entity, a.friendly_name) || entity;
       s.name.title = a.friendly_name || entity;
       s.link.textContent = a.linked_with ? "linked pair" : "";
       s.mute.classList.toggle("on", Boolean(a.is_volume_muted));
