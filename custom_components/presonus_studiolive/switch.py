@@ -10,9 +10,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
-from .const import CONF_SEND_ENTITIES
-from .entity import ChannelEntity, StudioLiveEntity
+from .entity import ChannelEntity, StudioLiveEntity, handle_errors
 from .hub import Channel, StudioLiveHub
+
+# Writes go straight to the console over one connection; don't serialise them.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -25,7 +27,7 @@ async def async_setup_entry(
     entities: list[SwitchEntity] = [MuteSwitch(hub, ch) for ch in channels]
     entities += [SoloSwitch(hub, ch) for ch in channels if ch.kind in SOLO_KINDS]
     entities += [MuteGroupSwitch(hub, n) for n in range(1, MUTE_GROUPS + 1)]
-    if entry.options.get(CONF_SEND_ENTITIES):
+    if hub.sends:
         auxes = hub.channels("aux")
         entities += [SendEnabled(hub, ch, aux) for ch in hub.channels("line") for aux in auxes]
     async_add_entities(entities)
@@ -47,11 +49,15 @@ class MuteSwitch(ChannelEntity, SwitchEntity):
     def is_on(self) -> bool:
         return self.hub.client.is_muted(self.channel.path)
 
+    @handle_errors
     async def async_turn_on(self, **kwargs: Any) -> None:
+        self.cancel_fades()
         await self.hub.client.set_mute(self.channel.path, True)
         self.async_write_ha_state()
 
+    @handle_errors
     async def async_turn_off(self, **kwargs: Any) -> None:
+        self.cancel_fades()
         await self.hub.client.set_mute(self.channel.path, False)
         self.async_write_ha_state()
 
@@ -73,10 +79,12 @@ class SoloSwitch(ChannelEntity, SwitchEntity):
     def is_on(self) -> bool:
         return self.hub.client.is_soloed(self.channel.path)
 
+    @handle_errors
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self.hub.client.set_solo(self.channel.path, True)
         self.async_write_ha_state()
 
+    @handle_errors
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.hub.client.set_solo(self.channel.path, False)
         self.async_write_ha_state()
@@ -103,10 +111,12 @@ class MuteGroupSwitch(StudioLiveEntity, SwitchEntity):
     def is_on(self) -> bool:
         return self.hub.client.is_mute_group_active(self.group)
 
+    @handle_errors
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self.hub.client.set_mute_group(self.group, True)
         self.async_write_ha_state()
 
+    @handle_errors
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.hub.client.set_mute_group(self.group, False)
         self.async_write_ha_state()
@@ -131,10 +141,12 @@ class SendEnabled(ChannelEntity, SwitchEntity):
     def is_on(self) -> bool:
         return bool(self.hub.client.get_float(self._key))
 
+    @handle_errors
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self.hub.client.set_send_enabled(self.channel.path, self.aux.number, True)
         self.async_write_ha_state()
 
+    @handle_errors
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.hub.client.set_send_enabled(self.channel.path, self.aux.number, False)
         self.async_write_ha_state()

@@ -20,7 +20,7 @@ Each strip has:
 - the bus name;
 - a "linked pair" label for stereo pairs.
 
-While you drag a fader, the card sends up to 10 updates a second, then the final value when you let go.
+The card's faders cover the console's full range, up to +10 dB, whatever the **Max level at 100%** option is. While you drag a fader, the card sends up to 10 updates a second, then the final value when you let go.
 
 ## Meters
 

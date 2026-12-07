@@ -7,10 +7,25 @@ from typing import Final
 DOMAIN: Final = "presonus_studiolive"
 DEFAULT_PORT: Final = 53000
 
-CONF_ACCESS_CODE: Final = "access_code"
 CONF_VOLUME_STEP: Final = "volume_step_db"
 CONF_SEND_ENTITIES: Final = "send_entities"
+# Entity selection: Main, the aux buses and mute groups are always created.
+CONF_INPUTS: Final = "include_inputs"
+CONF_FX: Final = "include_fx"
+CONF_SUBGROUPS: Final = "include_subgroups"
+CONF_DCAS: Final = "include_dcas"
+ALWAYS_KINDS: Final = frozenset({"main", "aux"})
+OPTIONAL_KINDS: Final[dict[str, frozenset[str]]] = {
+    CONF_INPUTS: frozenset({"line", "return", "talkback"}),
+    CONF_FX: frozenset({"fxbus", "fxreturn"}),
+    CONF_SUBGROUPS: frozenset({"sub"}),
+    CONF_DCAS: frozenset({"filtergroup"}),
+}
 DEFAULT_VOLUME_STEP: Final = 1.0
+# Media player volume 100% = this fader level in dB (unity by default, for safety).
+CONF_MAX_DB: Final = "max_level_db"
+DEFAULT_MAX_DB: Final = 0.0
+MIN_MAX_DB: Final = -30.0
 
 MIN_DB: Final = -84.0
 MAX_DB: Final = 10.0

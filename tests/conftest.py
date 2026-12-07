@@ -11,7 +11,16 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.presonus_studiolive.const import DOMAIN
+from custom_components.presonus_studiolive.const import (
+    CONF_DCAS,
+    CONF_FX,
+    CONF_INPUTS,
+    CONF_SUBGROUPS,
+    DOMAIN,
+)
+
+# Most tests exercise every channel type; test_selection.py covers the defaults.
+ALL_CHANNELS = {CONF_INPUTS: True, CONF_FX: True, CONF_SUBGROUPS: True, CONF_DCAS: True}
 
 
 @pytest.fixture(autouse=True)
@@ -45,6 +54,7 @@ async def entry(hass: HomeAssistant, mixer: FakeMixer) -> AsyncIterator[MockConf
         unique_id="TEST0001",
         title="Test Mixer",
         data={CONF_HOST: "127.0.0.1", CONF_PORT: mixer.port},
+        options=ALL_CHANNELS,
     )
     e.add_to_hass(hass)
     assert await hass.config_entries.async_setup(e.entry_id)

@@ -5,13 +5,14 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from aiostudiolive import StudioLiveClient
+from homeassistant.helpers.device_registry import DeviceInfo
 
-from .const import CHANNEL_KINDS
+from .const import CHANNEL_KINDS, DOMAIN
 
 if TYPE_CHECKING:
     from .meters import MeterHub
@@ -58,21 +59,29 @@ class StudioLiveHub:
     client: StudioLiveClient
     serial: str
     meters: MeterHub | None = None
+    # channel kinds that get entities (see selection.py); all kinds when not given
+    kinds: frozenset[str] = frozenset(CHANNEL_KINDS)
+    sends: bool = False
     _path_listeners: dict[str, list[Listener]] = field(default_factory=lambda: defaultdict(list))
     _all_listeners: list[Listener] = field(default_factory=list)
     _unsubs: list[Callable[[], None]] = field(default_factory=list)
     _pending: dict[int, Listener] = field(default_factory=dict)
     _flush_handle: asyncio.TimerHandle | None = None
     _failing: set[int] = field(default_factory=set)
+    _fades: dict[str, asyncio.Task[None]] = field(default_factory=dict)
+    _offline_logged: bool = False
 
     def start(self) -> None:
         self._unsubs.append(self.client.on_change(self._on_change))
-        self._unsubs.append(self.client.on_connection(lambda _c: self._notify_all()))
+        self._unsubs.append(self.client.on_connection(self._on_connection))
 
     def stop(self) -> None:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        for task in self._fades.values():
+            task.cancel()
+        self._fades.clear()
         if self._flush_handle is not None:
             self._flush_handle.cancel()
             self._flush_handle = None
@@ -97,6 +106,20 @@ class StudioLiveHub:
                     _LOGGER.exception("Entity update failed")
             else:
                 self._failing.discard(key)
+
+    def _on_connection(self, connected: bool) -> None:
+        # Log each outage once, and its end once (Quality Scale: log-when-unavailable).
+        if not connected and not self._offline_logged:
+            self._offline_logged = True
+            _LOGGER.info(
+                "Lost the connection to the StudioLive console at %s; "
+                "its entities are unavailable until it reconnects",
+                self.client.host,
+            )
+        elif connected and self._offline_logged:
+            self._offline_logged = False
+            _LOGGER.info("Reconnected to the StudioLive console at %s", self.client.host)
+        self._notify_all()
 
     def _on_change(self, path: str, _value: Any) -> None:
         if not path:  # full state reload
@@ -126,8 +149,52 @@ class StudioLiveHub:
 
         return _remove
 
+    # ------------------------------------------------------------------ fades
+    def _fade_key(self, channel: Channel) -> str:
+        partner = self.linked_partner(channel)
+        if partner is not None and partner.number < channel.number:
+            return partner.path
+        return channel.path
+
+    def start_fade(self, channel: Channel, fade: Coroutine[Any, Any, None]) -> asyncio.Task[None]:
+        """Run a fade in the background, replacing any fade on the same channel."""
+        self.cancel_fade(channel)
+        key = self._fade_key(channel)
+        task = asyncio.get_running_loop().create_task(fade, name=f"StudioLive fade {key}")
+        self._fades[key] = task
+
+        def _done(t: asyncio.Task[None]) -> None:
+            if self._fades.get(key) is t:
+                del self._fades[key]
+            if not t.cancelled() and (err := t.exception()) is not None:
+                _LOGGER.warning("Fade on %s stopped: %s", key, err)
+
+        task.add_done_callback(_done)
+        return task
+
+    def cancel_fade(self, channel: Channel) -> None:
+        """Stop a running fade on ``channel`` (or its linked side)."""
+        task = self._fades.pop(self._fade_key(channel), None)
+        if task is not None:
+            task.cancel()
+
+    # ---------------------------------------------------------------- devices
+    def console_device_info(self) -> DeviceInfo:
+        client = self.client
+        return DeviceInfo(
+            identifiers={(DOMAIN, self.serial)},
+            manufacturer="PreSonus",
+            model=client.model,
+            name=client.get("global/devicename") or client.model or "StudioLive",
+            serial_number=self.serial,
+            sw_version=client.firmware,
+            configuration_url="https://www.presonus.com/",
+        )
+
     # ------------------------------------------------------------------ model
     def channels(self, kind: str) -> list[Channel]:
+        if kind not in self.kinds:
+            return []
         count = self.client.channel_count(kind)
         limit = MAX_CHANNELS.get(kind, 0)
         if count > limit:
