@@ -40,7 +40,9 @@ recorder:
       - media_player.studiolive_24r_*
 ```
 
-## Service: `presonus_studiolive.fade`
+## Action: `presonus_studiolive.fade`
+
+Fades a bus media player or any fader (`number` … volume) to a level in dB over a time:
 
 ```yaml
 action: presonus_studiolive.fade
@@ -50,6 +52,13 @@ data:
   volume_db: -20
   duration: 3
 ```
+
+- The fade runs in the background, so the automation goes on at once. Add `wait: true` to wait for it to finish.
+- Changing the same channel's volume (slider, up/down, the `number`), muting it, or starting another fade on it stops a running fade. On a linked pair, either side counts.
+
+## Errors in automations
+
+When an action can't reach the console, the automation trace and the phone toast say so, for example "The mixer is not connected." While the connection is down the entities are unavailable. The integration logs one line when the connection drops and one when it's back.
 
 ## Volume vs gain
 

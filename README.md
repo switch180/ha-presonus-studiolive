@@ -16,7 +16,7 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 - **Preamp gain** for analog inputs (disabled by default; unavailable when the input source is digital).
 - **Per-input send levels and send on/off** to each aux mix (an option, off by default).
 - **Project and scene recall** (select), plus loaded project and scene sensors and a connection sensor.
-- **`presonus_studiolive.fade`** service: fade a bus to a level in dB over a time.
+- **`presonus_studiolive.fade`** action: fade a bus or fader to a level in dB over a time, in the background. A manual change stops it.
 - **StudioLive mixer card**: vertical faders with dB readout, live level meters, mute buttons and linked-pair labels. It is bundled and registered automatically.
 - **Live meters stay out of your database.** The card gets them over Home Assistant's websocket, not as entity states. Optional once-a-second meter sensors are disabled by default.
 
@@ -26,6 +26,10 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 2. Add `https://github.com/switch180/ha-presonus-studiolive`, type **Integration**.
 3. Install **PreSonus StudioLive**, then restart Home Assistant.
 4. **Settings → Devices & services → Add integration → PreSonus StudioLive** and enter the console's IP address. Give the console a reserved IP address in your router.
+
+## Removal
+
+Delete the integration under **Settings → Devices & services**, then remove it in Marketplace and restart. See [Installation](https://switch180.github.io/ha-presonus-studiolive/install/#remove-the-integration).
 
 ## Mixer card
 
