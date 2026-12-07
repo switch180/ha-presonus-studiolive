@@ -26,11 +26,13 @@ from .const import (
     CONF_FX,
     CONF_INPUTS,
     CONF_MAX_DB,
+    CONF_POWER_MUTE,
     CONF_SEND_ENTITIES,
     CONF_SUBGROUPS,
     CONF_VOLUME_STEP,
     DEFAULT_MAX_DB,
     DEFAULT_PORT,
+    DEFAULT_POWER_MUTE,
     DEFAULT_VOLUME_STEP,
     DOMAIN,
     MAX_DB,
@@ -140,6 +142,9 @@ class StudioLiveOptionsFlow(OptionsFlow):
                         ),
                         vol.Coerce(float),
                     ),
+                    vol.Optional(
+                        CONF_POWER_MUTE, default=opts.get(CONF_POWER_MUTE, DEFAULT_POWER_MUTE)
+                    ): bool,
                     **{
                         vol.Optional(key, default=opts.get(key, False)): bool
                         for key in (CONF_INPUTS, CONF_FX, CONF_SUBGROUPS, CONF_DCAS)

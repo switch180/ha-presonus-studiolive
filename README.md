@@ -10,7 +10,7 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 
 ## Features
 
-- **Media player for each output bus** (Main, Aux, FX, Subgroups): volume slider, volume up/down in 1 dB steps (configurable), and mute. A linked stereo pair such as Aux 5/6 is one entity.
+- **A device and a media player for each output bus** (Main, Aux, FX, Subgroups), named as on the console ("Monitors", "Sub"), so you can put speakers in areas. Volume (100% = unity by default), volume up/down in 1 dB steps (configurable), mute, and on/off (off = mute) so "turn off the monitors" works with Assist. A linked stereo pair such as Aux 5/6 is one device.
 - **Choose what you get:** Main, the aux buses and mute groups by default; inputs, FX, subgroups, DCAs and sends are checkboxes in the options.
 - **Fader volume in dB** (number) for every input, return, bus and DCA. **Mute** (switch) for every channel and bus. **Solo** for inputs, returns, aux buses, subgroups and DCAs (disabled by default), plus a **Solo active** sensor.
 - **Mute groups 1-8** (switches), named as on the console.

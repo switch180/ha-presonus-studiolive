@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
-from .entity import ChannelEntity, StudioLiveEntity, handle_errors
+from .entity import ChannelEntity, StudioLiveEntity, handle_errors, pin_entity_ids
 from .hub import Channel, StudioLiveHub
 
 # Writes go straight to the console over one connection; don't serialise them.
@@ -30,7 +30,7 @@ async def async_setup_entry(
     if hub.sends:
         auxes = hub.channels("aux")
         entities += [SendEnabled(hub, ch, aux) for ch in hub.channels("line") for aux in auxes]
-    async_add_entities(entities)
+    async_add_entities(pin_entity_ids("switch", entities))
 
 
 class MuteSwitch(ChannelEntity, SwitchEntity):
@@ -41,9 +41,7 @@ class MuteSwitch(ChannelEntity, SwitchEntity):
     def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
         super().__init__(hub, channel, "mute", [f"{channel.path}/mute"])
 
-    @property
-    def name(self) -> str:
-        return f"{self.channel_label} mute"
+    _what = "mute"
 
     @property
     def is_on(self) -> bool:
@@ -71,9 +69,7 @@ class SoloSwitch(ChannelEntity, SwitchEntity):
     def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
         super().__init__(hub, channel, "solo", [f"{channel.path}/solo"])
 
-    @property
-    def name(self) -> str:
-        return f"{self.channel_label} solo"
+    _what = "solo"
 
     @property
     def is_on(self) -> bool:
@@ -134,7 +130,7 @@ class SendEnabled(ChannelEntity, SwitchEntity):
         super().__init__(hub, channel, f"send_aux{aux.number}_on", [self._key])
 
     @property
-    def name(self) -> str:
+    def legacy_name(self) -> str:
         return f"{self.channel_label} → {self.hub.label(self.aux)} send"
 
     @property

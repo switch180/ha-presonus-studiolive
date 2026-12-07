@@ -26,6 +26,9 @@ DEFAULT_VOLUME_STEP: Final = 1.0
 CONF_MAX_DB: Final = "max_level_db"
 DEFAULT_MAX_DB: Final = 0.0
 MIN_MAX_DB: Final = -30.0
+# Media player on/off = unmute/mute (state off while muted, playing otherwise).
+CONF_POWER_MUTE: Final = "power_is_mute"
+DEFAULT_POWER_MUTE: Final = True
 
 MIN_DB: Final = -84.0
 MAX_DB: Final = 10.0

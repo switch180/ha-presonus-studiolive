@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
-from .entity import StudioLiveEntity, handle_errors
+from .entity import StudioLiveEntity, handle_errors, pin_entity_ids
 from .hub import StudioLiveHub
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,7 +28,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     hub = entry.runtime_data
-    async_add_entities([ProjectSelect(hub), SceneSelect(hub)])
+    async_add_entities(pin_entity_ids("select", [ProjectSelect(hub), SceneSelect(hub)]))
 
 
 async def _list(hub: StudioLiveHub, path: str) -> dict[str, str]:

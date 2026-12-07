@@ -2,11 +2,17 @@
 
 Entity names come from the channel names on the console, for example "Aux 5 Monitors".
 
+## Devices
+
+The console is one device. Each output bus (Main, each aux bus, and FX buses and subgroups when they're turned on) is its own device under it, named as on the console: for example **Monitors** for a linked Aux 5/6 pair or **Sub** for Aux 7. A bus device holds that bus's media player, faders, mutes, solos and meters, so you can put it in an area, e.g. Monitors in the Living room. Input channels, mute groups, project/scene and the connection sensor stay on the console device.
+
+Entity IDs don't depend on these devices: they are the same as in earlier versions, for example `media_player.studiolive_24r_aux_5_6_monitors`, also after removing and re-adding the integration.
+
 By default you get Main, the aux buses, the mute groups and the console-wide entities. Inputs, FX, subgroups, DCAs and sends are options (**Settings → Devices & services → PreSonus StudioLive → Configure**); see [Options](install.md#options).
 
 | Entity | Per | Notes |
 |---|---|---|
-| `media_player` | Main, each Aux, FX bus and Subgroup | Volume 100% = the **Max level at 100%** option (0 dB, unity, by default), so voice commands, tiles and Music Assistant can't push the bus into overdrive. Volume up/down steps in dB and stops at that level. Mute. A linked stereo pair is one entity ("Aux 5/6 Monitors"). Attributes: `volume_db`, `max_db`, `fader_position` (raw fader 0–1 over the full −84…+10 dB range), `path`, `linked_with`. |
+| `media_player` | Main, each Aux, FX bus and Subgroup | Turning it **off mutes** the bus (both sides of a linked pair) and **on unmutes** it; it shows as *off* while muted and *playing* otherwise (option **Turning a bus off mutes it**, on by default). Volume 100% = the **Max level at 100%** option (0 dB, unity, by default), so voice commands, tiles and Music Assistant can't push the bus into overdrive. Volume up/down steps in dB and stops at that level. Mute. A linked stereo pair is one entity ("Aux 5/6 Monitors"). Attributes: `volume_db`, `max_db`, `is_volume_muted` (also while off), `fader_position` (raw fader 0–1 over the full −84…+10 dB range), `path`, `linked_with`. |
 | `number` … volume | every channel and bus | Fader level in dB (−84 to +10). DCA faders are disabled by default. |
 | `switch` … mute | every channel and bus | |
 | `switch` … solo | inputs, returns, FX returns, aux buses, subgroups, DCAs | Disabled by default. Main and FX buses have no solo. |
@@ -70,3 +76,11 @@ When an action can't reach the console, the automation trace and the phone toast
 - **Send level** is how much of an input goes into an aux mix.
 
 Use volume for "turn the speakers up or down".
+
+## Voice (Assist)
+
+With **Turning a bus off mutes it** on, these work once the bus media players are exposed to Assist:
+
+- "Turn off the monitors" / "Turn on the sub" (mute / unmute);
+- "Set the monitors to 30%" (100% = **Max level at 100%**);
+- "Turn it down" / "Turn down the living room" (relative volume picks players that are playing, i.e. not muted). Put each bus device in its room's area for area commands.

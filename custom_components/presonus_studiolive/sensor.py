@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
-from .entity import ChannelEntity, StudioLiveEntity
+from .entity import ChannelEntity, StudioLiveEntity, pin_entity_ids
 from .hub import Channel, StudioLiveHub
 
 PARALLEL_UPDATES = 0
@@ -29,7 +29,7 @@ async def async_setup_entry(
         entities += [MeterSensor(hub, main, side) for side in ("L", "R")]
         entities += [MeterSensor(hub, ch) for ch in hub.channels("aux")]
         entities += [MeterSensor(hub, ch) for ch in hub.channels("line")]
-    async_add_entities(entities)
+    async_add_entities(pin_entity_ids("sensor", entities))
 
 
 class PathSensor(StudioLiveEntity, SensorEntity):
@@ -62,14 +62,11 @@ class MeterSensor(ChannelEntity, SensorEntity):
 
     def __init__(self, hub: StudioLiveHub, channel: Channel, side: str | None = None) -> None:
         self._side = side
+        self._what = f"meter {side}" if side else "meter"
         suffix = f"meter_{side.lower()}" if side else "meter"
         super().__init__(hub, channel, suffix, [])
         self._meter_path = f"{channel.path}/{side}" if side else channel.path
         self._value: float | None = None
-
-    @property
-    def name(self) -> str:
-        return f"{self.channel_label} meter{f' {self._side}' if self._side else ''}"
 
     @property
     def available(self) -> bool:

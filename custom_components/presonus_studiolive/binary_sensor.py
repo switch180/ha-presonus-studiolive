@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
-from .entity import StudioLiveEntity
+from .entity import StudioLiveEntity, pin_entity_ids
 
 PARALLEL_UPDATES = 0
 
@@ -23,10 +23,13 @@ async def async_setup_entry(
 ) -> None:
     hub = entry.runtime_data
     async_add_entities(
-        [
-            Connected(hub, "connected", []),
-            SoloActive(hub, "solo_active", ["mastersection/anysolo"]),
-        ]
+        pin_entity_ids(
+            "binary_sensor",
+            [
+                Connected(hub, "connected", []),
+                SoloActive(hub, "solo_active", ["mastersection/anysolo"]),
+            ],
+        )
     )
 
 

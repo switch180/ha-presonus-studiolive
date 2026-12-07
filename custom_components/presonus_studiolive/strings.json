@@ -42,6 +42,7 @@
         "data": {
           "volume_step_db": "Volume up/down step (dB)",
           "max_level_db": "Max level at 100% (dB)",
+          "power_is_mute": "Turning a bus off mutes it",
           "include_inputs": "Input channels (inputs, returns, talkback)",
           "include_fx": "FX buses and FX returns",
           "include_subgroups": "Subgroups",
@@ -49,7 +50,8 @@
           "send_entities": "Per-input sends to each aux mix (needs input channels; many entities, disabled by default)"
         },
         "data_description": {
-          "max_level_db": "Fader level a media player volume of 100% stands for. 0 dB (unity) is the safe default; +10 dB is the top of the fader. The mixer card and the dB faders are not limited."
+          "max_level_db": "Fader level a media player volume of 100% stands for. 0 dB (unity) is the safe default; +10 dB is the top of the fader. The mixer card and the dB faders are not limited.",
+          "power_is_mute": "Bus media players can be turned on and off: off mutes the bus (both sides of a linked pair), on unmutes it. They show as off while muted and playing otherwise, so voice commands like \"turn off the monitors\" or \"turn it down\" work."
         },
         "description": "Main, the aux buses and the mute groups always get entities. Turn on more channel types below. Turning one off removes its entities."
       }

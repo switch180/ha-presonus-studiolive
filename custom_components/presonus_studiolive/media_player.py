@@ -16,11 +16,13 @@ from . import StudioLiveConfigEntry
 from .const import (
     BUS_KINDS,
     CONF_MAX_DB,
+    CONF_POWER_MUTE,
     CONF_VOLUME_STEP,
     DEFAULT_MAX_DB,
+    DEFAULT_POWER_MUTE,
     DEFAULT_VOLUME_STEP,
 )
-from .entity import ChannelEntity, guarded, handle_errors, wait_for_fade
+from .entity import ChannelEntity, guarded, handle_errors, pin_entity_ids, wait_for_fade
 from .hub import Channel, StudioLiveHub
 
 # Writes go straight to the console over one connection; don't serialise them.
@@ -35,14 +37,15 @@ async def async_setup_entry(
     hub = entry.runtime_data
     step = float(entry.options.get(CONF_VOLUME_STEP, DEFAULT_VOLUME_STEP))
     max_db = float(entry.options.get(CONF_MAX_DB, DEFAULT_MAX_DB))
+    power = bool(entry.options.get(CONF_POWER_MUTE, DEFAULT_POWER_MUTE))
     entities: list[BusMediaPlayer] = []
     for kind in BUS_KINDS:
         for ch in hub.channels(kind):
             partner = hub.linked_partner(ch)
             if partner and partner.number < ch.number:
                 continue  # represented by the odd (master) side
-            entities.append(BusMediaPlayer(hub, ch, partner, step, max_db))
-    async_add_entities(entities)
+            entities.append(BusMediaPlayer(hub, ch, partner, step, max_db, power))
+    async_add_entities(pin_entity_ids("media_player", entities))
 
 
 class BusMediaPlayer(ChannelEntity, MediaPlayerEntity):
@@ -54,11 +57,6 @@ class BusMediaPlayer(ChannelEntity, MediaPlayerEntity):
     """
 
     _attr_device_class = MediaPlayerDeviceClass.SPEAKER
-    _attr_supported_features = (
-        MediaPlayerEntityFeature.VOLUME_SET
-        | MediaPlayerEntityFeature.VOLUME_STEP
-        | MediaPlayerEntityFeature.VOLUME_MUTE
-    )
 
     def __init__(
         self,
@@ -67,6 +65,7 @@ class BusMediaPlayer(ChannelEntity, MediaPlayerEntity):
         partner: Channel | None,
         step_db: float,
         max_db: float = DEFAULT_MAX_DB,
+        power_is_mute: bool = DEFAULT_POWER_MUTE,
     ) -> None:
         paths = [f"{channel.path}/volume", f"{channel.path}/mute"]
         if partner:
@@ -76,9 +75,20 @@ class BusMediaPlayer(ChannelEntity, MediaPlayerEntity):
         self._step_db = step_db
         self._max_db = max_db
         self._max_pos = db_to_position(max_db)
+        # "Turning off = mute": off while muted, playing while not (Assist's relative
+        # volume commands only pick playing players).
+        self._power_is_mute = power_is_mute
+        features = (
+            MediaPlayerEntityFeature.VOLUME_SET
+            | MediaPlayerEntityFeature.VOLUME_STEP
+            | MediaPlayerEntityFeature.VOLUME_MUTE
+        )
+        if power_is_mute:
+            features |= MediaPlayerEntityFeature.TURN_ON | MediaPlayerEntityFeature.TURN_OFF
+        self._attr_supported_features = features
 
     @property
-    def name(self) -> str:
+    def legacy_name(self) -> str:
         label = self.channel_label
         if self.partner:
             prefix = f"Aux {self.channel.number}" if self.channel.kind == "aux" else None
@@ -87,8 +97,17 @@ class BusMediaPlayer(ChannelEntity, MediaPlayerEntity):
         return label
 
     @property
+    def name(self) -> None:
+        """The bus's own device carries the name ("Monitors")."""
+        return None
+
+    @property
     def state(self) -> MediaPlayerState:
-        return MediaPlayerState.ON
+        if not self._power_is_mute:
+            return MediaPlayerState.ON
+        if self.hub.client.is_muted(self.channel.path):
+            return MediaPlayerState.OFF
+        return MediaPlayerState.PLAYING
 
     @property
     def volume_level(self) -> float | None:
@@ -105,6 +124,9 @@ class BusMediaPlayer(ChannelEntity, MediaPlayerEntity):
         attrs: dict[str, object] = {
             "volume_db": None if db is None else round(db, 1),
             "max_db": self._max_db,
+            # HA leaves the standard attributes out while a player is off (= muted here);
+            # keep the mute state so templates and the mixer card still see it.
+            "is_volume_muted": self.is_volume_muted,
             "fader_position": self.hub.client.get_volume(self.channel.path),
             "path": self.channel.path,
         }
@@ -141,11 +163,26 @@ class BusMediaPlayer(ChannelEntity, MediaPlayerEntity):
         await self.hub.client.step_volume_db(self.channel.path, -self._step_db)
         self.async_write_ha_state()
 
-    @handle_errors
-    async def async_mute_volume(self, mute: bool) -> None:
+    async def _set_muted(self, mute: bool) -> None:
         self.cancel_fades()
         await self.hub.client.set_mute(self.channel.path, mute)
+        if self.partner is not None:  # both sides of a linked pair
+            await self.hub.client.set_mute(self.partner.path, mute)
         self.async_write_ha_state()
+
+    @handle_errors
+    async def async_mute_volume(self, mute: bool) -> None:
+        await self._set_muted(mute)
+
+    @handle_errors
+    async def async_turn_off(self) -> None:
+        """Off = muted."""
+        await self._set_muted(True)
+
+    @handle_errors
+    async def async_turn_on(self) -> None:
+        """On = unmuted."""
+        await self._set_muted(False)
 
     @handle_errors
     async def async_fade(self, volume_db: float, duration: float, wait: bool) -> None:

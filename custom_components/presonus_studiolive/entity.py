@@ -10,6 +10,7 @@ from typing import Any, Concatenate
 from aiostudiolive import StudioLiveError
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import Entity
+from homeassistant.util import slugify
 
 from .const import DOMAIN
 from .hub import Channel, StudioLiveHub
@@ -69,6 +70,20 @@ class StudioLiveEntity(Entity):
         self._attr_device_info = hub.console_device_info()
 
     @property
+    def legacy_name(self) -> str:
+        """The name entity IDs are made from (as up to v0.3, when all were on the console)."""
+        name = self.name
+        return name if isinstance(name, str) else ""
+
+    def pin_entity_id(self, domain: str) -> None:
+        """Suggest the same entity ID as earlier versions made: '<console> <legacy name>'.
+
+        This keeps entity IDs stable when the integration is removed and added again,
+        whatever device or area an entity is on. An ID already in the registry wins.
+        """
+        self.entity_id = f"{domain}.{slugify(f'{self.hub.console_name} {self.legacy_name}')}"
+
+    @property
     def available(self) -> bool:
         return self.hub.client.connected
 
@@ -77,16 +92,45 @@ class StudioLiveEntity(Entity):
         self.async_on_remove(self.hub.listen(None, self.async_write_ha_state))
 
 
+def pin_entity_ids[T: StudioLiveEntity](domain: str, entities: list[T]) -> list[T]:
+    for entity in entities:
+        entity.pin_entity_id(domain)
+    return entities
+
+
 class ChannelEntity(StudioLiveEntity):
-    """Entity for one channel or bus."""
+    """Entity for one channel or bus.
+
+    Entities of an output bus live on that bus's own device ("Monitors", "Sub"), so they can
+    be put in an area; input channels stay on the console device.
+    """
+
+    # what the entity is, e.g. "volume" -> "Aux 7 Sub volume" (console) / "Volume" (bus)
+    _what: str = ""
 
     def __init__(self, hub: StudioLiveHub, channel: Channel, suffix: str, paths: list[str]) -> None:
         self.channel = channel
         super().__init__(hub, f"{channel.kind}_{channel.number}_{suffix}", paths)
+        self.bus = hub.bus_of(channel)
+        if self.bus is not None:
+            self._attr_device_info = hub.bus_device_info(self.bus)
 
     @property
     def channel_label(self) -> str:
         return self.hub.label(self.channel)
+
+    @property
+    def legacy_name(self) -> str:
+        return f"{self.channel_label} {self._what}"
+
+    @property
+    def name(self) -> str | None:
+        if self.bus is None:
+            return self.legacy_name
+        if self.hub.linked_partner(self.bus) is None:
+            return self._what[:1].upper() + self._what[1:]
+        # one side of a linked pair: "Aux 5 volume" on the "Monitors" device
+        return f"{self.hub.base_label(self.channel)} {self._what}"
 
     def cancel_fades(self) -> None:
         """A manual change to this channel stops a running fade on it (and its linked side)."""

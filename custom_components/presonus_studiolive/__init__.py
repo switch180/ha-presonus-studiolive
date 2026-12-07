@@ -13,6 +13,7 @@ from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
@@ -92,6 +93,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
     try:
         await hub.meters.start()
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        _async_remove_stale_devices(hass, entry, hub)
     except Exception:
         await hub.meters.stop()
         hub.stop()
@@ -99,6 +101,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
         raise
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+def _current_device_ids(hub: StudioLiveHub) -> set[str]:
+    return {hub.serial} | hub.bus_device_ids()
+
+
+def _async_remove_stale_devices(
+    hass: HomeAssistant, entry: StudioLiveConfigEntry, hub: StudioLiveHub
+) -> None:
+    """Drop bus devices that no longer exist (unlinked pair, channel type turned off)."""
+    registry = dr.async_get(hass)
+    current = _current_device_ids(hub)
+    for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+        ids = {ident for domain, ident in device.identifiers if domain == DOMAIN}
+        if ids and not ids & current:
+            registry.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: StudioLiveConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Allow deleting a device only when it is no longer on the console."""
+    ids = {ident for domain, ident in device.identifiers if domain == DOMAIN}
+    return not ids & _current_device_ids(entry.runtime_data)
 
 
 async def _async_reload(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> None:

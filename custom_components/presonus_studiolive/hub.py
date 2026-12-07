@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from aiostudiolive import StudioLiveClient
 from homeassistant.helpers.device_registry import DeviceInfo
 
-from .const import CHANNEL_KINDS, DOMAIN
+from .const import BUS_KINDS, CHANNEL_KINDS, DOMAIN
 
 if TYPE_CHECKING:
     from .meters import MeterHub
@@ -40,7 +40,7 @@ MAX_CHANNELS = {
 COALESCE_SECONDS = 0.05
 
 
-@dataclass(slots=True)
+@dataclass(slots=True, frozen=True)
 class Channel:
     """A channel or bus on the console."""
 
@@ -179,17 +179,57 @@ class StudioLiveHub:
             task.cancel()
 
     # ---------------------------------------------------------------- devices
+    @property
+    def console_name(self) -> str:
+        return str(self.client.get("global/devicename") or self.client.model or "StudioLive")
+
     def console_device_info(self) -> DeviceInfo:
         client = self.client
         return DeviceInfo(
             identifiers={(DOMAIN, self.serial)},
             manufacturer="PreSonus",
             model=client.model,
-            name=client.get("global/devicename") or client.model or "StudioLive",
+            name=self.console_name,
             serial_number=self.serial,
             sw_version=client.firmware,
             configuration_url="https://www.presonus.com/",
         )
+
+    def bus_of(self, channel: Channel) -> Channel | None:
+        """The output bus (odd side of a linked pair) that ``channel`` belongs to, if any."""
+        if channel.kind not in BUS_KINDS:
+            return None
+        partner = self.linked_partner(channel)
+        if partner is not None and partner.number < channel.number:
+            return partner
+        return channel
+
+    def bus_device_id(self, bus: Channel) -> str:
+        return f"{self.serial}_bus_{bus.kind}_{bus.number}"
+
+    def bus_device_name(self, bus: Channel) -> str:
+        """The bus's console name ("Monitors"), else its label ("Aux 5/6", "Main")."""
+        if (name := self.custom_name(bus)) is not None:
+            return name
+        partner = self.linked_partner(bus)
+        base = self.base_label(bus)
+        return f"{base}/{partner.number}" if partner is not None else base
+
+    def bus_device_info(self, bus: Channel) -> DeviceInfo:
+        partner = self.linked_partner(bus)
+        model = f"{self.base_label(bus)}/{partner.number}" if partner else self.base_label(bus)
+        return DeviceInfo(
+            identifiers={(DOMAIN, self.bus_device_id(bus))},
+            manufacturer="PreSonus",
+            model=f"Output bus {model}",
+            name=self.bus_device_name(bus),
+            via_device=(DOMAIN, self.serial),
+        )
+
+    def bus_device_ids(self) -> set[str]:
+        """Device identifiers of the buses that get entities now."""
+        buses = {self.bus_of(ch) for kind in BUS_KINDS for ch in self.channels(kind)}
+        return {self.bus_device_id(bus) for bus in buses if bus is not None}
 
     # ------------------------------------------------------------------ model
     def channels(self, kind: str) -> list[Channel]:
@@ -207,10 +247,15 @@ class StudioLiveHub:
     def all_channels(self) -> list[Channel]:
         return [ch for kind in CHANNEL_KINDS for ch in self.channels(kind)]
 
-    def label(self, channel: Channel) -> str:
-        """Human label, e.g. 'Aux 5 Monitors' or 'Main'."""
+    def base_label(self, channel: Channel) -> str:
+        """'Aux 5', 'Ch 3' or 'Main'."""
         prefix = CHANNEL_KINDS.get(channel.kind, channel.kind)
-        base = prefix if channel.kind in ("main", "talkback") else f"{prefix} {channel.number}"
+        return prefix if channel.kind in ("main", "talkback") else f"{prefix} {channel.number}"
+
+    def custom_name(self, channel: Channel) -> str | None:
+        """The name given on the console, or None while it has its default name."""
+        prefix = CHANNEL_KINDS.get(channel.kind, channel.kind)
+        base = self.base_label(channel)
         name = self.client.channel_name(channel.path)
         generic = {
             None,
@@ -219,7 +264,13 @@ class StudioLiveHub:
             f"Ch. {channel.number}",
             f"{prefix} {channel.number}",
         }
-        return base if name in generic else f"{base} {name}"
+        return None if name in generic else name
+
+    def label(self, channel: Channel) -> str:
+        """Human label, e.g. 'Aux 5 Monitors' or 'Main'."""
+        base = self.base_label(channel)
+        name = self.custom_name(channel)
+        return base if name is None else f"{base} {name}"
 
     def linked_partner(self, channel: Channel) -> Channel | None:
         """For a linked odd/even bus pair, return the other side."""
