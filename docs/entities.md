@@ -14,6 +14,19 @@ Entity names come from the channel names on the console, for example "Aux 5 Moni
 | `sensor` Loaded project / scene | console | |
 | `binary_sensor` Connection | console | Diagnostic |
 
+## Meters and the recorder
+
+Live level meters update about 20 times a second, so they are never stored as entity states. The mixer card receives them directly over Home Assistant's websocket connection, and they don't enter your history database.
+
+If you enable the optional meter sensors (disabled by default, updated at most once a second), keep them out of the recorder:
+
+```yaml
+recorder:
+  exclude:
+    entity_globs:
+      - sensor.*_meter*
+```
+
 ## Service: `presonus_studiolive.fade`
 
 ```yaml
