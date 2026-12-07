@@ -28,13 +28,16 @@ The optional meter sensors:
 - have no state class, so Home Assistant keeps no long-term statistics for them;
 - record no attributes.
 
-If you enable them, their states still go to the recorder unless you exclude them:
+If you enable them, their states still go to the recorder unless you exclude them. Use your console's entity prefix (here `studiolive_24r`) so the glob doesn't catch other integrations' meter sensors:
 
 ```yaml
 recorder:
   exclude:
     entity_globs:
-      - sensor.*_meter*
+      - sensor.studiolive_24r_*_meter*
+      # optional: fader levels and bus volumes also change often while a fader moves
+      - number.studiolive_24r_*
+      - media_player.studiolive_24r_*
 ```
 
 ## Service: `presonus_studiolive.fade`
