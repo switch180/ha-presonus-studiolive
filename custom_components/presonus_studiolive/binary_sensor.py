@@ -42,6 +42,8 @@ class Connected(StudioLiveEntity, BinarySensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_translation_key = "connection"
     _legacy_name = "Connection"
+    # these change with every reconnect attempt / message; keep them out of history
+    _unrecorded_attributes = frozenset({"last_seen", "reconnect_attempts"})
 
     @property
     def available(self) -> bool:
@@ -55,6 +57,9 @@ class Connected(StudioLiveEntity, BinarySensorEntity):
         return {
             "since": None if since is None else since.isoformat(),
             "outages": len(hub.disconnects),
+            "last_error": hub.last_error,
+            "reconnect_attempts": hub.client.reconnect_attempts,
+            "last_seen": None if (seen := hub.client.last_rx) is None else seen.isoformat(),
         }
 
     @property

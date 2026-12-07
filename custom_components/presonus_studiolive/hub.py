@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from aiostudiolive import StudioLiveClient, position_to_db
+from aiostudiolive import DisconnectReason, StudioLiveClient, position_to_db
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import dt as dt_util
 
@@ -38,6 +38,19 @@ MAX_CHANNELS = {
     "main": 1,
     "filtergroup": 24,
 }
+
+
+REASON_TEXT: dict[DisconnectReason, str] = {
+    DisconnectReason.NO_REPLY: "Console not answering (network OK)",
+    DisconnectReason.REFUSED: "Connection refused",
+    DisconnectReason.UNREACHABLE: "Unreachable",
+    DisconnectReason.CLOSED_BY_PEER: "Connection closed by the console",
+}
+
+
+def reason_text(reason: DisconnectReason | None) -> str:
+    """A disconnect reason in words, for attributes and logs."""
+    return REASON_TEXT.get(reason, "Unknown") if reason is not None else "Unknown"
 
 
 def _duration(delta: timedelta | None) -> str:
@@ -102,6 +115,7 @@ class StudioLiveHub:
     offline_since: datetime | None = None
     disconnects: deque[dict[str, Any]] = field(default_factory=lambda: deque(maxlen=10))
     connection_listeners: list[Callable[[bool], None]] = field(default_factory=list)
+    last_error: str | None = None  # why the last outage happened, in words
 
     def start(self) -> None:
         self._unsubs.append(self.client.on_change(self._on_change))
@@ -211,10 +225,13 @@ class StudioLiveHub:
         if not connected and not self._offline_logged:
             self._offline_logged = True
             self.offline_since = now
+            self.last_error = reason_text(self.client.last_disconnect_reason)
+            # The library logs its retries at debug level; this is the one warning.
             _LOGGER.warning(
-                "Lost the connection to the StudioLive console at %s (it stopped answering "
-                "or the network dropped); its entities are unavailable until it reconnects",
+                "Lost the connection to the StudioLive console at %s: %s. Its entities are "
+                "unavailable until it reconnects",
                 self.client.host,
+                self.last_error,
             )
         elif connected and self._offline_logged:
             self._offline_logged = False
@@ -229,10 +246,13 @@ class StudioLiveHub:
                 )
             self.offline_since = None
             self.connected_since = now
+            attempts = self.client.reconnect_attempts
             _LOGGER.info(
-                "Reconnected to the StudioLive console at %s after %s",
+                "Reconnected to the StudioLive console at %s after %s (%s attempt%s)",
                 self.client.host,
                 _duration(down),
+                attempts,
+                "" if attempts == 1 else "s",
             )
         elif connected:
             self.connected_since = self.connected_since or now
