@@ -273,7 +273,7 @@ class StudioLiveOptionsFlow(OptionsFlow):
                 ): bool,
                 vol.Optional(
                     CONF_SIGNAL_DBFS, default=opts.get(CONF_SIGNAL_DBFS, DEFAULT_SIGNAL_DBFS)
-                ): _number(-90, 0, 1, "dBFS"),
+                ): _number(-90, -10, 1, "dBFS"),
                 vol.Optional(
                     CONF_SIGNAL_ON_DELAY,
                     default=opts.get(CONF_SIGNAL_ON_DELAY, DEFAULT_SIGNAL_ON_DELAY),

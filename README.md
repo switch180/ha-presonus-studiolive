@@ -29,6 +29,10 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 3. Install **PreSonus StudioLive**, then restart Home Assistant.
 4. The console is discovered automatically: **Settings → Devices & services** shows it; select **Add**. Or **Add integration → PreSonus StudioLive** and pick it from the list, or enter its IP address. If its address changes, Home Assistant follows it.
 
+## Options
+
+Under **Settings → Devices & services → PreSonus StudioLive → Configure**: volume step, **Max level at 100%** (0 dB), **Turning a bus off mutes it** (on), which channel types get entities, and signal/clip sensors with their thresholds. One setting is **YAML-only**: `turn_on_default_db` (−40 dB), the level a bus at −∞ is turned on to when its previous level is unknown. See [Installation](https://switch180.github.io/ha-presonus-studiolive/install/#options).
+
 ## Removal
 
 Delete the integration under **Settings → Devices & services**, then remove it in Marketplace and restart. See [Installation](https://switch180.github.io/ha-presonus-studiolive/install/#remove-the-integration).

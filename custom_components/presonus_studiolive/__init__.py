@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+import voluptuous as vol
 from aiostudiolive import CannotConnect, StudioLiveClient
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
@@ -12,12 +13,20 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
-from .const import CARD_URL, DEFAULT_PORT, DOMAIN
+from .const import (
+    CARD_URL,
+    CONF_TURN_ON_DEFAULT_DB,
+    DEFAULT_PORT,
+    DEFAULT_TURN_ON_DB,
+    DOMAIN,
+    MAX_DB,
+    MIN_DB,
+    YAML_SETTINGS,
+)
 from .discovery import async_start_discovery
 from .hub import StudioLiveHub
 from .meters import MeterHub, async_register_websocket
@@ -28,6 +37,7 @@ from .selection import (
     signal_enabled,
 )
 from .services import async_setup_services
+from .signal import DetectorConfig
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,13 +50,27 @@ PLATFORMS: list[Platform] = [
     Platform.SWITCH,
 ]
 
-CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+# Consoles are set up in the UI. The optional YAML block holds settings that are rarely
+# changed and deliberately not in the options form.
+CONFIG_SCHEMA = vol.Schema(
+    {
+        vol.Optional(DOMAIN): vol.Schema(
+            {
+                vol.Optional(CONF_TURN_ON_DEFAULT_DB, default=DEFAULT_TURN_ON_DB): vol.All(
+                    vol.Coerce(float), vol.Range(min=MIN_DB, max=MAX_DB)
+                ),
+            }
+        )
+    },
+    extra=vol.ALLOW_EXTRA,
+)
 
 type StudioLiveConfigEntry = ConfigEntry[StudioLiveHub]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Serve and register the bundled Lovelace mixer card."""
+    """Read the YAML settings; serve the mixer card; register the action and discovery."""
+    hass.data[YAML_SETTINGS] = config.get(DOMAIN) or {CONF_TURN_ON_DEFAULT_DB: DEFAULT_TURN_ON_DB}
     card = Path(__file__).parent / "frontend" / "studiolive-mixer-card.js"
     await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(card), True)])
     if "frontend" in hass.config.components:
@@ -91,6 +115,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
         entry.unique_id or client.serial or entry.entry_id,
         kinds=selected_kinds(entry.options),
         sends=sends_enabled(entry.options),
+        detector_cfg=DetectorConfig.from_options(entry.options),
     )
     # Categories turned off in the options are not created; drop their old registry entries.
     async_remove_unselected(
@@ -101,6 +126,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
     entry.runtime_data = hub
     try:
         await hub.meters.start()
+        hub.start_detectors()
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         _async_remove_stale_devices(hass, entry, hub)
     except Exception:

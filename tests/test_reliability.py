@@ -220,3 +220,25 @@ async def test_fade_checks_permissions(
             blocking=True,
             context=Context(user_id=hass_read_only_user.id),
         )
+
+
+async def test_failing_fade_target_does_not_block_others(
+    hass: HomeAssistant, entry: MockConfigEntry, mixer: FakeMixer
+) -> None:
+    main = _entity(hass, "media_player.test_mixer_main")
+    with (
+        patch.object(main, "async_fade", side_effect=HomeAssistantError("boom")),
+        pytest.raises(HomeAssistantError),
+    ):
+        await hass.services.async_call(
+            DOMAIN,
+            "fade",
+            {
+                "entity_id": ["media_player.test_mixer_main", AUX7],
+                "volume_db": 0,
+                "duration": 0.2,
+                "wait": True,
+            },
+            blocking=True,
+        )
+    assert abs(mixer.values["aux/ch7/volume"] - POS_0DB) < 2e-3  # aux 7 still faded

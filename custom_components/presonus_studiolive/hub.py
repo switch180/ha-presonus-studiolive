@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections import defaultdict
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from aiostudiolive import StudioLiveClient
+from aiostudiolive import StudioLiveClient, position_to_db
 from homeassistant.helpers.device_registry import DeviceInfo
 
-from .const import BUS_KINDS, CHANNEL_KINDS, DOMAIN
+from .const import BUS_KINDS, CHANNEL_KINDS, DOMAIN, MIN_DB
+from .signal import BusDetector, DetectorConfig, detector_path
 
 if TYPE_CHECKING:
     from .meters import MeterHub
@@ -34,6 +36,12 @@ MAX_CHANNELS = {
     "main": 1,
     "filtergroup": 24,
 }
+
+
+def _split(path: str) -> tuple[str, int]:
+    kind, ch = path.split("/", 1)
+    return kind, int(ch.removeprefix("ch"))
+
 
 # Console updates can arrive at ~60 Hz while a fader is dragged; entity state writes are
 # coalesced to at most this rate (latest value wins).
@@ -62,6 +70,9 @@ class StudioLiveHub:
     # channel kinds that get entities (see selection.py); all kinds when not given
     kinds: frozenset[str] = frozenset(CHANNEL_KINDS)
     sends: bool = False
+    detector_cfg: DetectorConfig | None = None
+    detectors: dict[str, BusDetector] = field(default_factory=dict)
+    _last_level: dict[str, float] = field(default_factory=dict)
     _path_listeners: dict[str, list[Listener]] = field(default_factory=lambda: defaultdict(list))
     _all_listeners: list[Listener] = field(default_factory=list)
     _unsubs: list[Callable[[], None]] = field(default_factory=list)
@@ -74,6 +85,44 @@ class StudioLiveHub:
     def start(self) -> None:
         self._unsubs.append(self.client.on_change(self._on_change))
         self._unsubs.append(self.client.on_connection(self._on_connection))
+        for kind in BUS_KINDS:
+            for ch in self.channels(kind):
+                self._remember_level(ch.path, self.client.get_float(f"{ch.path}/volume"))
+
+    def start_detectors(self) -> None:
+        """Run a signal/clip detector per bus from the meters (signal sensing option on)."""
+        if self.detector_cfg is None or self.meters is None:
+            return
+        for kind in BUS_KINDS:
+            for ch in self.channels(kind):
+                if self.bus_of(ch) == ch:
+                    self.detectors[ch.path] = BusDetector(self.detector_cfg)
+        if self.detectors:
+            self._unsubs.append(self.meters.listen_sensor(self._sample_detectors))
+
+    def _sample_detectors(self) -> None:
+        assert self.meters is not None
+        now = time.monotonic()
+        for path, detector in self.detectors.items():
+            channel = Channel(*_split(path))
+            peaks = [self.meters.window_peak(path)]
+            if (partner := self.linked_partner(channel)) is not None:
+                peaks.append(self.meters.window_peak(partner.path))
+            values = [p for p in peaks if p is not None]
+            if detector.update(max(values) if values else None, now):
+                for listener in self._path_listeners.get(detector_path(path), ()):
+                    self._queue(listener)
+
+    def detector(self, bus: Channel) -> BusDetector | None:
+        return self.detectors.get(bus.path)
+
+    def _remember_level(self, channel_path: str, position: float | None) -> None:
+        if position is not None and position > 0 and position_to_db(position) > MIN_DB:
+            self._last_level[channel_path] = position
+
+    def last_level(self, channel: Channel) -> float | None:
+        """The last fader position above -inf seen for this channel."""
+        return self._last_level.get(channel.path)
 
     def stop(self) -> None:
         for unsub in self._unsubs:
@@ -121,10 +170,12 @@ class StudioLiveHub:
             _LOGGER.info("Reconnected to the StudioLive console at %s", self.client.host)
         self._notify_all()
 
-    def _on_change(self, path: str, _value: Any) -> None:
+    def _on_change(self, path: str, value: Any) -> None:
         if not path:  # full state reload
             self._notify_all()
             return
+        if path.endswith("/volume") and isinstance(value, int | float):
+            self._remember_level(path.removesuffix("/volume"), float(value))
         for listener in self._path_listeners.get(path, ()):
             self._queue(listener)
 

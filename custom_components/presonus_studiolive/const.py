@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Final
+from typing import Any, Final
+
+from homeassistant.util.hass_dict import HassKey
 
 DOMAIN: Final = "presonus_studiolive"
 DEFAULT_PORT: Final = 53000
@@ -17,10 +19,15 @@ CONF_SIGNAL_OFF_HOLD: Final = "signal_off_hold"
 CONF_CLIP_DBFS: Final = "clip_threshold_dbfs"
 CONF_CLIP_HOLD: Final = "clip_hold"
 DEFAULT_SIGNAL_DBFS: Final = -50.0
-DEFAULT_SIGNAL_ON_DELAY: Final = 2
-DEFAULT_SIGNAL_OFF_HOLD: Final = 60
+DEFAULT_SIGNAL_ON_DELAY: Final = 1
+DEFAULT_SIGNAL_OFF_HOLD: Final = 30
 DEFAULT_CLIP_DBFS: Final = -0.5
 DEFAULT_CLIP_HOLD: Final = 30
+# YAML-only (configuration.yaml): level a bus turned on at -inf starts at, if its previous
+# level is unknown. Clamped to the entry's "max level at 100%".
+CONF_TURN_ON_DEFAULT_DB: Final = "turn_on_default_db"
+DEFAULT_TURN_ON_DB: Final = -40.0
+YAML_SETTINGS: Final[HassKey[dict[str, Any]]] = HassKey(f"{DOMAIN}_yaml")
 # Entity selection: Main, the aux buses and mute groups are always created.
 CONF_INPUTS: Final = "include_inputs"
 CONF_FX: Final = "include_fx"
