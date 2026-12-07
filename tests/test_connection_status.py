@@ -93,3 +93,41 @@ async def test_mute_group_has_no_group_attribute(
     for platform in entity_platform.async_get_platforms(hass, DOMAIN):
         for entity in platform.entities.values():
             assert "group" not in vars(entity)
+
+
+async def test_repair_issue_when_offline_at_startup(hass: HomeAssistant) -> None:
+    from homeassistant.const import CONF_HOST, CONF_PORT
+
+    e = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="X",
+        title="Den",
+        data={CONF_HOST: "127.0.0.1", CONF_PORT: 1},
+        options={CONF_OUTAGE_REPAIR: True},
+    )
+    e.add_to_hass(hass)
+    await hass.config_entries.async_setup(e.entry_id)
+    reg = ir.async_get(hass)
+    issue_id = f"console_offline_{e.entry_id}"
+    assert reg.async_get_issue(DOMAIN, issue_id) is None  # first failure: not yet
+    from custom_components.presonus_studiolive import FIRST_FAILURE
+
+    hass.data[FIRST_FAILURE][e.entry_id] -= timedelta(minutes=16)
+    await hass.config_entries.async_reload(e.entry_id)  # next setup attempt
+    await hass.async_block_till_done()
+    assert reg.async_get_issue(DOMAIN, issue_id) is not None
+    assert await hass.config_entries.async_remove(e.entry_id)
+    await hass.async_block_till_done()
+    assert reg.async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_no_detectors_without_meters(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    from custom_components.presonus_studiolive.signal import DetectorConfig
+
+    hub = entry.runtime_data
+    hub.detectors.clear()
+    hub.detector_cfg = DetectorConfig()
+    hub.meters.running = False
+    hub.start_detectors()
+    assert hub.detectors == {}
+    hub.meters.running = True

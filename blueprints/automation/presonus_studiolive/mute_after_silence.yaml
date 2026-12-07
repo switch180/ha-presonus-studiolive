@@ -21,12 +21,13 @@ blueprint:
         minutes: 30
       selector:
         duration:
-    target:
+    targets:
       name: Turn off
       description: The bus media player (off = muted) and/or a switch, e.g. the amplifier's plug.
       selector:
-        target:
-          entity:
+        entity:
+          multiple: true
+          filter:
             - domain: [media_player, switch]
 mode: single
 triggers:
@@ -36,4 +37,5 @@ triggers:
     for: !input silence
 actions:
   - action: homeassistant.turn_off
-    target: !input target
+    target:
+      entity_id: !input targets

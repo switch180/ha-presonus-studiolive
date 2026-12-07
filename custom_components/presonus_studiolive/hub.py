@@ -57,6 +57,8 @@ def _split(path: str) -> tuple[str, int]:
 # Console updates can arrive at ~60 Hz while a fader is dragged; entity state writes are
 # coalesced to at most this rate (latest value wins).
 COALESCE_SECONDS = 0.05
+# A fader position is remembered (for turn_on from -inf) once it has been held this long.
+LEVEL_HOLD_SECONDS = 1.5
 
 
 @dataclass(slots=True, frozen=True)
@@ -84,6 +86,8 @@ class StudioLiveHub:
     detector_cfg: DetectorConfig | None = None
     detectors: dict[str, BusDetector] = field(default_factory=dict)
     _last_level: dict[str, float] = field(default_factory=dict)
+    # latest fader position per channel and when it arrived (see _remember_level)
+    _level_candidate: dict[str, tuple[float, float]] = field(default_factory=dict)
     _path_listeners: dict[str, list[Listener]] = field(default_factory=lambda: defaultdict(list))
     _all_listeners: list[Listener] = field(default_factory=list)
     _unsubs: list[Callable[[], None]] = field(default_factory=list)
@@ -106,12 +110,14 @@ class StudioLiveHub:
             self.connected_since = dt_util.utcnow()
         for kind in BUS_KINDS:
             for ch in self.channels(kind):
-                self._remember_level(ch.path, self.client.get_float(f"{ch.path}/volume"))
+                self._remember_level(
+                    ch.path, self.client.get_float(f"{ch.path}/volume"), settled=True
+                )
 
     def start_detectors(self) -> None:
         """Run a signal/clip detector per bus from the meters (signal sensing option on)."""
-        if self.detector_cfg is None or self.meters is None:
-            return
+        if self.detector_cfg is None or self.meters is None or not self.meters.running:
+            return  # no meters: no detectors, so players report playing (not stuck idle)
         for kind in BUS_KINDS:
             for ch in self.channels(kind):
                 if self.bus_of(ch) == ch:
@@ -135,12 +141,36 @@ class StudioLiveHub:
     def detector(self, bus: Channel) -> BusDetector | None:
         return self.detectors.get(bus.path)
 
-    def _remember_level(self, channel_path: str, position: float | None) -> None:
-        if position is not None and position > 0 and position_to_db(position) > MIN_DB:
+    def _remember_level(
+        self, channel_path: str, position: float | None, *, settled: bool = False
+    ) -> None:
+        """Track the last level a fader *rested* at, not the steps of a fade or drag.
+
+        A position counts once it has been held for LEVEL_HOLD_SECONDS; so after a fade or
+        a drag down to -inf, turn_on restores the level from before it, not -80 dB.
+        """
+        if position is None:
+            return
+        now = time.monotonic()
+        previous = self._level_candidate.get(channel_path)
+        if previous is not None and now - previous[1] >= LEVEL_HOLD_SECONDS:
+            self._keep_level(channel_path, previous[0])
+        self._level_candidate[channel_path] = (
+            position,
+            now - LEVEL_HOLD_SECONDS if settled else now,
+        )
+        if settled:
+            self._keep_level(channel_path, position)
+
+    def _keep_level(self, channel_path: str, position: float) -> None:
+        if position > 0 and position_to_db(position) > MIN_DB:
             self._last_level[channel_path] = position
 
     def last_level(self, channel: Channel) -> float | None:
-        """The last fader position above -inf seen for this channel."""
+        """The last fader position above -inf this channel rested at."""
+        candidate = self._level_candidate.get(channel.path)
+        if candidate is not None and time.monotonic() - candidate[1] >= LEVEL_HOLD_SECONDS:
+            self._keep_level(channel.path, candidate[0])
         return self._last_level.get(channel.path)
 
     def stop(self) -> None:

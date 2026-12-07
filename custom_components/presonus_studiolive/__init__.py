@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +20,8 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
+from homeassistant.util.hass_dict import HassKey
 
 from .const import (
     CARD_URL,
@@ -73,6 +75,9 @@ CONFIG_SCHEMA = vol.Schema(
 
 type StudioLiveConfigEntry = ConfigEntry[StudioLiveHub]
 
+# when setup first failed to reach each entry's console (startup Repairs issue)
+FIRST_FAILURE: HassKey[dict[str, datetime]] = HassKey(f"{DOMAIN}_first_failure")
+
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Read the YAML settings; serve the mixer card; register the action and discovery."""
@@ -100,6 +105,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
     try:
         await client.connect()
     except CannotConnect as err:
+        _async_offline_at_startup(hass, entry)
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
             translation_key="cannot_connect",
@@ -151,11 +157,49 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
     return True
 
 
+def _issue_id(entry: StudioLiveConfigEntry) -> str:
+    return f"console_offline_{entry.entry_id}"
+
+
+@callback
+def _async_offline_at_startup(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> None:
+    """Setup keeps retrying while the console is off; with the option on, report a long wait."""
+    first = hass.data.setdefault(FIRST_FAILURE, {}).setdefault(entry.entry_id, dt_util.utcnow())
+    if entry.options.get(CONF_OUTAGE_REPAIR, False) and dt_util.utcnow() - first >= timedelta(
+        minutes=OUTAGE_REPAIR_AFTER_MINUTES
+    ):
+        _async_create_offline_issue(hass, entry)
+
+
+@callback
+def _async_create_offline_issue(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> None:
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _issue_id(entry),
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="console_offline",
+        translation_placeholders={
+            "name": entry.title,
+            "host": entry.data[CONF_HOST],
+            "minutes": str(OUTAGE_REPAIR_AFTER_MINUTES),
+        },
+    )
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> None:
+    """Deleting the integration also drops its Repairs issue."""
+    ir.async_delete_issue(hass, DOMAIN, _issue_id(entry))
+    hass.data.get(FIRST_FAILURE, {}).pop(entry.entry_id, None)
+
+
 def _async_track_outage(
     hass: HomeAssistant, entry: StudioLiveConfigEntry, hub: StudioLiveHub
 ) -> None:
     """Optionally raise a Repairs issue after a long outage; clear it on reconnect."""
-    issue_id = f"console_offline_{entry.entry_id}"
+    issue_id = _issue_id(entry)
+    hass.data.get(FIRST_FAILURE, {}).pop(entry.entry_id, None)  # connected now
     ir.async_delete_issue(hass, DOMAIN, issue_id)
     if not entry.options.get(CONF_OUTAGE_REPAIR, False):
         return
@@ -164,19 +208,7 @@ def _async_track_outage(
     @callback
     def _raise(_now: Any) -> None:
         cancel.clear()
-        ir.async_create_issue(
-            hass,
-            DOMAIN,
-            issue_id,
-            is_fixable=False,
-            severity=ir.IssueSeverity.WARNING,
-            translation_key="console_offline",
-            translation_placeholders={
-                "name": entry.title,
-                "host": entry.data[CONF_HOST],
-                "minutes": str(OUTAGE_REPAIR_AFTER_MINUTES),
-            },
-        )
+        _async_create_offline_issue(hass, entry)
 
     @callback
     def _on_connection(connected: bool) -> None:

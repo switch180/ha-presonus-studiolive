@@ -24,6 +24,11 @@ async def _wait(cond, timeout: float = 3.0) -> None:  # type: ignore[no-untyped-
             await asyncio.sleep(0.01)
 
 
+@pytest.fixture(autouse=True)
+def short_hold(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("custom_components.presonus_studiolive.hub.LEVEL_HOLD_SECONDS", 0.3)
+
+
 async def _turn_on(hass: HomeAssistant) -> None:
     await hass.services.async_call("media_player", "turn_on", {"entity_id": AUX7}, blocking=True)
     await asyncio.sleep(0.1)
@@ -57,6 +62,7 @@ async def test_turn_on_restores_previous_level(
     await _wait(
         lambda: hass.states.get(AUX7).attributes["fader_position"] == pytest.approx(0.35, abs=1e-3)
     )
+    await asyncio.sleep(0.4)  # held long enough to count
     await mixer.apply("aux/ch7/volume", 0.0, exclude=None)
     await _wait(lambda: hass.states.get(AUX7).state == "off")
     await _turn_on(hass)
@@ -115,3 +121,21 @@ async def test_yaml_default_applied_and_clamped(hass: HomeAssistant, mixer: Fake
 async def test_yaml_default_without_block(hass: HomeAssistant) -> None:
     assert await async_setup_component(hass, DOMAIN, {})
     assert hass.data[YAML_SETTINGS]["turn_on_default_db"] == -40.0
+
+
+async def test_turn_on_after_ramp_restores_level_before_it(
+    hass: HomeAssistant, entry: MockConfigEntry, mixer: FakeMixer
+) -> None:
+    """A fade or drag down to -inf passes -60, -80 dB...; turn_on restores the start."""
+    await mixer.apply("aux/ch7/volume", 0.4, exclude=None)
+    await _wait(
+        lambda: hass.states.get(AUX7).attributes["fader_position"] == pytest.approx(0.4, abs=1e-3)
+    )
+    await asyncio.sleep(0.4)
+    for pos in (0.3, 0.2, 0.1, 0.05, 0.02, 0.0):  # quicker than the hold time
+        await mixer.apply("aux/ch7/volume", pos, exclude=None)
+        await asyncio.sleep(0.03)
+    await _wait(lambda: hass.states.get(AUX7).state == "off")
+    await asyncio.sleep(0.4)  # resting at -inf doesn't count either
+    await _turn_on(hass)
+    await _wait(lambda: mixer.values["aux/ch7/volume"] == pytest.approx(0.4, abs=1e-3))

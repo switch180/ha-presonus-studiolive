@@ -61,6 +61,7 @@ class _PresetSelect(StudioLiveEntity, SelectEntity):
         self._path = path
         self._files: dict[str, str] = {}
         self._refresh_task: asyncio.Task[None] | None = None
+        self._refresh_again = False
 
     @property
     def options(self) -> list[str]:
@@ -82,12 +83,18 @@ class _PresetSelect(StudioLiveEntity, SelectEntity):
         raise NotImplementedError
 
     async def _refresh_and_write(self) -> None:
-        await self._refresh()
-        self.async_write_ha_state()
+        # a project change that arrives during a refresh triggers one more refresh
+        while True:
+            self._refresh_again = False
+            await self._refresh()
+            self.async_write_ha_state()
+            if not self._refresh_again:
+                return
 
     @callback
     def _schedule_refresh(self) -> None:
         """Re-read the preset lists (project loaded, reconnect); one refresh at a time."""
+        self._refresh_again = True
         if self._refresh_task is None or self._refresh_task.done():
             self._refresh_task = self.hass.async_create_background_task(
                 self._refresh_and_write(), f"StudioLive {self.entity_id} refresh"
