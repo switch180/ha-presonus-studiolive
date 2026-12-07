@@ -60,7 +60,7 @@
         },
         "data_description": {
           "max_level_db": "Fader level a media player volume of 100% stands for. 0 dB (unity) is the safe default; +10 dB is the top of the fader. The mixer card and the dB faders are not limited.",
-          "power_is_mute": "Bus media players can be turned on and off: off mutes the bus (both sides of a linked pair), on unmutes it. They show as off while muted and playing otherwise, so voice commands like \"turn off the monitors\" or \"turn it down\" work.",
+          "power_is_mute": "Bus media players can be turned on and off: off mutes the bus (both sides of a linked pair), on unmutes it (and brings a fader at −∞ back up). They show as off while muted or at −∞; when on, playing while the signal detector hears audio and idle while it doesn't (always playing if signal sensing is off). Voice commands like \"turn off the monitors\" work.",
           "outage_repair": "Adds an issue under Settings → Repairs when the console has been unreachable for 15 minutes, and removes it when it's back. No notifications."
         },
         "description": "Volume behaviour of the bus media players, which channels get entities, and optional signal/clip sensors.",
