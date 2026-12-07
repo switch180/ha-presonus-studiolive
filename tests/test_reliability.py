@@ -185,3 +185,38 @@ async def test_connection_logged_once_each_way(
     hub._on_connection(True)
     assert caplog.text.count("Lost the connection") == 1
     assert caplog.text.count("Reconnected") == 1
+
+
+async def test_fade_wait_runs_targets_together(
+    hass: HomeAssistant, entry: MockConfigEntry, mixer: FakeMixer
+) -> None:
+    loop = asyncio.get_running_loop()
+    start = loop.time()
+    await hass.services.async_call(
+        DOMAIN,
+        "fade",
+        {
+            "entity_id": [AUX7, "media_player.test_mixer_main", AUX7_NUMBER.replace("7", "8")],
+            "volume_db": -20,
+            "duration": 0.5,
+            "wait": True,
+        },
+        blocking=True,
+    )
+    assert loop.time() - start < 1.2  # not 3 x 0.5 s
+
+
+async def test_fade_checks_permissions(
+    hass: HomeAssistant, entry: MockConfigEntry, hass_read_only_user
+) -> None:  # type: ignore[no-untyped-def]
+    from homeassistant.core import Context
+    from homeassistant.exceptions import Unauthorized
+
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            "fade",
+            {"entity_id": AUX7, "volume_db": 0},
+            blocking=True,
+            context=Context(user_id=hass_read_only_user.id),
+        )

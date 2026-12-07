@@ -5,9 +5,10 @@ from __future__ import annotations
 from typing import Any, Protocol, runtime_checkable
 
 import voluptuous as vol
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_platform, service
 
@@ -35,22 +36,24 @@ class Fadeable(Protocol):
 
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
-    async def _fade(call: ServiceCall) -> None:
-        wanted = await service.async_extract_entity_ids(call)
-        targets = [
-            entity
+    @callback
+    def _fadeable() -> dict[str, Any]:
+        return {
+            entity_id: entity
             for platform in entity_platform.async_get_platforms(hass, DOMAIN)
             for entity_id, entity in platform.entities.items()
-            if entity_id in wanted and isinstance(entity, Fadeable)
-        ]
-        if not targets:
+            if isinstance(entity, Fadeable)
+        }
+
+    async def _fade(call: ServiceCall) -> None:
+        wanted = await service.async_extract_entity_ids(call)
+        if not wanted & _fadeable().keys():
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="no_fade_target"
             )
-        for entity in targets:
-            await entity.async_fade(
-                call.data[ATTR_VOLUME_DB], call.data[ATTR_DURATION], call.data[ATTR_WAIT]
-            )
+        # HA's entity-service dispatcher: checks the user's control permission on each target
+        # and runs all targets at once (so wait: true doesn't fade them one after another).
+        await service.entity_service_call(hass, _fadeable, "async_fade", call)
 
     hass.services.async_register(DOMAIN, SERVICE_FADE, _fade, schema=FADE_SCHEMA)
     websocket_api.async_register_command(hass, ws_set_fader)
@@ -75,6 +78,8 @@ async def ws_set_fader(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Set a bus fader over its full range (the mixer card's fader)."""
+    if not connection.user.permissions.check_entity(msg["entity_id"], POLICY_CONTROL):
+        raise Unauthorized(entity_id=msg["entity_id"], permission=POLICY_CONTROL)
     entity = _find_entity(hass, msg["entity_id"])
     if entity is None or not hasattr(entity, "async_set_fader_position"):
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Not a StudioLive bus")
