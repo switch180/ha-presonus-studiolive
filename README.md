@@ -11,12 +11,14 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 ## Features
 
 - **Media player for each output bus** (Main, Aux, FX, Subgroups): volume slider, volume up/down in 1 dB steps (configurable), and mute. A linked stereo pair such as Aux 5/6 is one entity.
-- **Fader volume in dB** (number) for every input, return, bus and DCA. **Mute** (switch) for every channel and bus. **Solo** (disabled by default).
+- **Fader volume in dB** (number) for every input, return, bus and DCA. **Mute** (switch) for every channel and bus. **Solo** for inputs, returns, aux buses, subgroups and DCAs (disabled by default), plus a **Solo active** sensor.
+- **Mute groups 1-8** (switches), named as on the console.
 - **Preamp gain** for analog inputs (disabled by default; unavailable when the input source is digital).
 - **Per-input send levels and send on/off** to each aux mix (an option, off by default).
 - **Project and scene recall** (select), plus loaded project and scene sensors and a connection sensor.
 - **`presonus_studiolive.fade`** service: fade a bus to a level in dB over a time.
-- **StudioLive mixer card**: vertical faders with dB readout, mute buttons and linked-pair labels. It is bundled and registered automatically.
+- **StudioLive mixer card**: vertical faders with dB readout, live level meters, mute buttons and linked-pair labels. It is bundled and registered automatically.
+- **Live meters stay out of your database.** The card gets them over Home Assistant's websocket, not as entity states. Optional once-a-second meter sensors are disabled by default.
 
 ## Installation (Marketplace / HACS custom repository)
 

@@ -1,4 +1,4 @@
-"""Connectivity sensor."""
+"""Binary sensors: connection and console-wide solo."""
 
 from __future__ import annotations
 
@@ -19,7 +19,13 @@ async def async_setup_entry(
     entry: StudioLiveConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([Connected(entry.runtime_data, "connected", [])])
+    hub = entry.runtime_data
+    async_add_entities(
+        [
+            Connected(hub, "connected", []),
+            SoloActive(hub, "solo_active", ["mastersection/anysolo"]),
+        ]
+    )
 
 
 class Connected(StudioLiveEntity, BinarySensorEntity):
@@ -34,3 +40,14 @@ class Connected(StudioLiveEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool:
         return self.hub.client.connected
+
+
+class SoloActive(StudioLiveEntity, BinarySensorEntity):
+    """On while any channel on the console is soloed."""
+
+    _attr_icon = "mdi:headphones"
+    _attr_name = "Solo active"
+
+    @property
+    def is_on(self) -> bool:
+        return self.hub.client.any_solo

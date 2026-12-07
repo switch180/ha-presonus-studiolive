@@ -17,6 +17,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import CARD_URL, DEFAULT_PORT, DOMAIN
 from .hub import StudioLiveHub
+from .meters import MeterHub, async_register_websocket
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,6 +41,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(card), True)])
     if "frontend" in hass.config.components:
         add_extra_js_url(hass, CARD_URL)
+    async_register_websocket(hass)
     return True
 
 
@@ -63,10 +65,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
 
     hub = StudioLiveHub(client, entry.unique_id or client.serial or entry.entry_id)
     hub.start()
+    hub.meters = MeterHub(hass, client, entry.entry_id)
     entry.runtime_data = hub
     try:
+        await hub.meters.start()
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:
+        await hub.meters.stop()
         hub.stop()
         await client.close()
         raise
@@ -82,6 +87,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) 
     """Disconnect."""
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
+        if entry.runtime_data.meters is not None:
+            await entry.runtime_data.meters.stop()
         entry.runtime_data.stop()
         await entry.runtime_data.client.close()
     return unloaded

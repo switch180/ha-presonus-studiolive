@@ -7,11 +7,14 @@ import logging
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from aiostudiolive import StudioLiveClient
 
 from .const import CHANNEL_KINDS
+
+if TYPE_CHECKING:
+    from .meters import MeterHub
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +57,7 @@ class StudioLiveHub:
 
     client: StudioLiveClient
     serial: str
+    meters: MeterHub | None = None
     _path_listeners: dict[str, list[Listener]] = field(default_factory=lambda: defaultdict(list))
     _all_listeners: list[Listener] = field(default_factory=list)
     _unsubs: list[Callable[[], None]] = field(default_factory=list)
