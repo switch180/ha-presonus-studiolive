@@ -46,7 +46,7 @@ class ChannelFlag(ChannelEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool:
-        return bool(self.hub.client.get(f"{self.channel.path}/{self._flag}", 0))
+        return bool(self.hub.client.get_float(f"{self.channel.path}/{self._flag}"))
 
     async def _set(self, on: bool) -> None:
         await self.hub.client.set_value(f"{self.channel.path}/{self._flag}", 1.0 if on else 0.0)
@@ -76,7 +76,7 @@ class SendEnabled(ChannelEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool:
-        return bool(self.hub.client.get(self._key, 0))
+        return bool(self.hub.client.get_float(self._key))
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self.hub.client.set_send_enabled(self.channel.path, self.aux.number, True)

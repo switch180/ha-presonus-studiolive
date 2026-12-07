@@ -17,6 +17,20 @@ _LOGGER = logging.getLogger(__name__)
 
 Listener = Callable[[], None]
 
+# Upper bounds per channel kind (largest Series III console), so a misbehaving console can't
+# make the integration create thousands of entities.
+MAX_CHANNELS = {
+    "line": 64,
+    "return": 8,
+    "fxreturn": 8,
+    "talkback": 1,
+    "aux": 32,
+    "fxbus": 8,
+    "sub": 8,
+    "main": 1,
+    "filtergroup": 24,
+}
+
 # Console updates can arrive at ~60 Hz while a fader is dragged; entity state writes are
 # coalesced to at most this rate (latest value wins).
 COALESCE_SECONDS = 0.05
@@ -45,6 +59,7 @@ class StudioLiveHub:
     _unsubs: list[Callable[[], None]] = field(default_factory=list)
     _pending: dict[int, Listener] = field(default_factory=dict)
     _flush_handle: asyncio.TimerHandle | None = None
+    _failing: set[int] = field(default_factory=set)
 
     def start(self) -> None:
         self._unsubs.append(self.client.on_change(self._on_change))
@@ -69,11 +84,15 @@ class StudioLiveHub:
     def _flush(self) -> None:
         self._flush_handle = None
         pending, self._pending = self._pending, {}
-        for listener in pending.values():
+        for key, listener in pending.items():
             try:
                 listener()
             except Exception:
-                _LOGGER.exception("Entity update failed")
+                if key not in self._failing:  # log once per listener until it recovers
+                    self._failing.add(key)
+                    _LOGGER.exception("Entity update failed")
+            else:
+                self._failing.discard(key)
 
     def _on_change(self, path: str, _value: Any) -> None:
         if not path:  # full state reload
@@ -106,6 +125,12 @@ class StudioLiveHub:
     # ------------------------------------------------------------------ model
     def channels(self, kind: str) -> list[Channel]:
         count = self.client.channel_count(kind)
+        limit = MAX_CHANNELS.get(kind, 0)
+        if count > limit:
+            _LOGGER.warning(
+                "Console reports %s %s channels; using the first %s", count, kind, limit
+            )
+            count = limit
         return [Channel(kind, n) for n in range(1, count + 1)]
 
     def all_channels(self) -> list[Channel]:

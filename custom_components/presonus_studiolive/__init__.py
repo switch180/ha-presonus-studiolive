@@ -11,7 +11,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
@@ -55,10 +55,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
     except CannotConnect as err:
         raise ConfigEntryNotReady(f"Cannot connect to {entry.data[CONF_HOST]}") from err
 
-    hub = StudioLiveHub(client, client.serial or entry.unique_id or entry.entry_id)
+    # The entry's unique id (set by the config flow) is the console's identity. Refuse a
+    # different console at the configured address rather than mixing up entities.
+    if entry.unique_id and client.serial and client.serial != entry.unique_id:
+        await client.close()
+        raise ConfigEntryError("A different console answered at this address; use Reconfigure")
+
+    hub = StudioLiveHub(client, entry.unique_id or client.serial or entry.entry_id)
     hub.start()
     entry.runtime_data = hub
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    try:
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    except Exception:
+        hub.stop()
+        await client.close()
+        raise
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
 

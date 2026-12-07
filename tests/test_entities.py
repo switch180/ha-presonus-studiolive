@@ -150,3 +150,53 @@ async def test_rapid_updates_are_coalesced(
     )
     await hass.async_block_till_done()
     assert len(writes) < 10
+
+
+async def test_serial_mismatch_refused(hass: HomeAssistant, mixer: FakeMixer) -> None:
+    from homeassistant.config_entries import ConfigEntryState
+    from homeassistant.const import CONF_HOST, CONF_PORT
+
+    e = MockConfigEntry(
+        domain="presonus_studiolive",
+        unique_id="SOMEONE_ELSE",
+        data={CONF_HOST: "127.0.0.1", CONF_PORT: mixer.port},
+    )
+    e.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(e.entry_id)
+    assert e.state is ConfigEntryState.SETUP_ERROR
+
+
+async def test_setup_retry_leaves_no_client(hass: HomeAssistant) -> None:
+    from homeassistant.config_entries import ConfigEntryState
+    from homeassistant.const import CONF_HOST, CONF_PORT
+
+    e = MockConfigEntry(
+        domain="presonus_studiolive", unique_id="X", data={CONF_HOST: "127.0.0.1", CONF_PORT: 1}
+    )
+    e.add_to_hass(hass)
+    await hass.config_entries.async_setup(e.entry_id)
+    assert e.state is ConfigEntryState.SETUP_RETRY
+    await hass.config_entries.async_unload(e.entry_id)
+
+
+async def test_fade_replaced_by_new_fade(
+    hass: HomeAssistant, entry: MockConfigEntry, mixer: FakeMixer
+) -> None:
+    first = hass.async_create_task(
+        hass.services.async_call(
+            "presonus_studiolive",
+            "fade",
+            {"entity_id": AUX7, "volume_db": 10, "duration": 3},
+            blocking=True,
+        )
+    )
+    await asyncio.sleep(0.2)
+    await hass.services.async_call(
+        "presonus_studiolive",
+        "fade",
+        {"entity_id": AUX7, "volume_db": -40, "duration": 0.1},
+        blocking=True,
+    )
+    await first
+    await asyncio.sleep(0.3)
+    assert abs(mixer.values["aux/ch7/volume"] - 0.146) < 2e-3

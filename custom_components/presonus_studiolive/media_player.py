@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+
 import voluptuous as vol
 from aiostudiolive import db_to_position
 from homeassistant.components.media_player import (
@@ -70,6 +73,7 @@ class BusMediaPlayer(ChannelEntity, MediaPlayerEntity):
         super().__init__(hub, channel, "bus", paths)
         self.partner = partner
         self._step_db = step_db
+        self._fade_task: asyncio.Task[None] | None = None
 
     @property
     def name(self) -> str:
@@ -104,6 +108,7 @@ class BusMediaPlayer(ChannelEntity, MediaPlayerEntity):
         return attrs
 
     async def async_set_volume_level(self, volume: float) -> None:
+        await self._cancel_fade()
         await self.hub.client.set_volume(self.channel.path, volume)
         self.async_write_ha_state()
 
@@ -119,6 +124,22 @@ class BusMediaPlayer(ChannelEntity, MediaPlayerEntity):
         await self.hub.client.set_mute(self.channel.path, mute)
         self.async_write_ha_state()
 
+    async def _cancel_fade(self) -> None:
+        task, self._fade_task = self._fade_task, None
+        if task is not None and not task.done():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
     async def async_fade(self, volume_db: float, duration: float) -> None:
-        await self.hub.client.fade(self.channel.path, db_to_position(volume_db), duration)
+        """Fade to a level; a new fade or volume change replaces a running one."""
+        await self._cancel_fade()
+        self._fade_task = asyncio.create_task(
+            self.hub.client.fade(self.channel.path, db_to_position(volume_db), duration)
+        )
+        with contextlib.suppress(asyncio.CancelledError):
+            await self._fade_task
         self.async_write_ha_state()
+
+    async def async_will_remove_from_hass(self) -> None:
+        await self._cancel_fade()

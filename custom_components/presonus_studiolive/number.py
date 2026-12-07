@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from aiostudiolive import db_to_position, position_to_db
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.const import EntityCategory
@@ -69,8 +71,8 @@ class PreampGain(ChannelEntity, NumberEntity):
     def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
         super().__init__(hub, channel, "preampgain", [f"{channel.path}/preampgain"])
         rng = hub.client.state.ranges.get(f"{channel.path}/preampgain")
-        self._min = rng.min if rng else 0.0
-        self._max = rng.max if rng else 60.0
+        valid = rng is not None and math.isfinite(rng.min) and math.isfinite(rng.max)
+        self._min, self._max = (rng.min, rng.max) if valid and rng.max > rng.min else (0.0, 60.0)
         self._attr_native_min_value = self._min
         self._attr_native_max_value = self._max
 
@@ -81,14 +83,16 @@ class PreampGain(ChannelEntity, NumberEntity):
     @property
     def available(self) -> bool:
         # Only analog sources use the preamp; digital sources use digital gain.
-        return super().available and not self.hub.client.get(
-            f"{self.channel.path}/diggainactive", 0
+        return super().available and not self.hub.client.get_float(
+            f"{self.channel.path}/diggainactive"
         )
 
     @property
     def native_value(self) -> float | None:
-        pos = self.hub.client.get(f"{self.channel.path}/preampgain")
-        return None if pos is None else round(self._min + pos * (self._max - self._min), 1)
+        pos = self.hub.client.get_float(f"{self.channel.path}/preampgain")
+        if pos is None:
+            return None
+        return round(self._min + min(1.0, max(0.0, pos)) * (self._max - self._min), 1)
 
     async def async_set_native_value(self, value: float) -> None:
         pos = (value - self._min) / (self._max - self._min)
@@ -117,8 +121,8 @@ class SendLevel(ChannelEntity, NumberEntity):
 
     @property
     def native_value(self) -> float | None:
-        pos = self.hub.client.get(self._key)
-        return None if pos is None else round(position_to_db(float(pos)), 1)
+        pos = self.hub.client.get_float(self._key)
+        return None if pos is None else round(position_to_db(pos), 1)
 
     async def async_set_native_value(self, value: float) -> None:
         await self.hub.client.set_send_level(
