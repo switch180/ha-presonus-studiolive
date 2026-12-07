@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
 from .const import MAX_DB, MIN_DB
-from .entity import ChannelEntity, guarded, handle_errors, wait_for_fade
+from .entity import ChannelEntity, guarded, handle_errors, pin_entity_ids, wait_for_fade
 from .hub import Channel, StudioLiveHub
 
 DB = "dB"
@@ -32,7 +32,7 @@ async def async_setup_entry(
     if hub.sends:
         auxes = hub.channels("aux")
         entities += [SendLevel(hub, ch, aux) for ch in hub.channels("line") for aux in auxes]
-    async_add_entities(entities)
+    async_add_entities(pin_entity_ids("number", entities))
 
 
 class FaderVolume(ChannelEntity, NumberEntity):
@@ -44,13 +44,12 @@ class FaderVolume(ChannelEntity, NumberEntity):
     _attr_native_unit_of_measurement = DB
     _attr_mode = NumberMode.SLIDER
 
+    _what = "volume"
+    _attr_translation_key = "volume"
+
     def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
         super().__init__(hub, channel, "volume", [f"{channel.path}/volume"])
         self._attr_entity_registry_enabled_default = channel.kind != "filtergroup"
-
-    @property
-    def name(self) -> str:
-        return f"{self.channel_label} volume"
 
     @property
     def native_value(self) -> float | None:
@@ -94,9 +93,8 @@ class PreampGain(ChannelEntity, NumberEntity):
         self._attr_native_min_value = self._min
         self._attr_native_max_value = self._max
 
-    @property
-    def name(self) -> str:
-        return f"{self.channel_label} preamp gain"
+    _what = "preamp gain"
+    _attr_translation_key = "preamp_gain"
 
     @property
     def available(self) -> bool:
@@ -122,6 +120,7 @@ class PreampGain(ChannelEntity, NumberEntity):
 class SendLevel(ChannelEntity, NumberEntity):
     """A channel's send level into an aux mix, in dB."""
 
+    _attr_translation_key = "send_level"
     _attr_native_min_value = MIN_DB
     _attr_native_max_value = MAX_DB
     _attr_native_step = 0.5
@@ -135,7 +134,7 @@ class SendLevel(ChannelEntity, NumberEntity):
         super().__init__(hub, channel, f"send_aux{aux.number}", [self._key])
 
     @property
-    def name(self) -> str:
+    def legacy_name(self) -> str:
         return f"{self.channel_label} → {self.hub.label(self.aux)} send level"
 
     @property

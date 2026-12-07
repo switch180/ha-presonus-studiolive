@@ -5,6 +5,7 @@ Local-push control of PreSonus StudioLive Series III mixers: bus volume and mute
 - [Install it](install.md)
 - [See what entities you get](entities.md)
 - [Add the mixer card](card.md)
+- [Automations, blueprints and card recipes](automations.md)
 
 !!! note
     Not affiliated with or endorsed by PreSonus Audio Electronics or Fender.

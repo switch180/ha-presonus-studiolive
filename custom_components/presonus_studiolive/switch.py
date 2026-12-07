@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
-from .entity import ChannelEntity, StudioLiveEntity, handle_errors
+from .entity import ChannelEntity, StudioLiveEntity, handle_errors, pin_entity_ids
 from .hub import Channel, StudioLiveHub
 
 # Writes go straight to the console over one connection; don't serialise them.
@@ -30,20 +30,18 @@ async def async_setup_entry(
     if hub.sends:
         auxes = hub.channels("aux")
         entities += [SendEnabled(hub, ch, aux) for ch in hub.channels("line") for aux in auxes]
-    async_add_entities(entities)
+    async_add_entities(pin_entity_ids("switch", entities))
 
 
 class MuteSwitch(ChannelEntity, SwitchEntity):
     """Mute of a channel or bus."""
 
-    _attr_icon = "mdi:volume-off"
+    _attr_translation_key = "mute"
 
     def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
         super().__init__(hub, channel, "mute", [f"{channel.path}/mute"])
 
-    @property
-    def name(self) -> str:
-        return f"{self.channel_label} mute"
+    _what = "mute"
 
     @property
     def is_on(self) -> bool:
@@ -65,15 +63,13 @@ class MuteSwitch(ChannelEntity, SwitchEntity):
 class SoloSwitch(ChannelEntity, SwitchEntity):
     """Solo of a channel or bus (only kinds the console can solo)."""
 
-    _attr_icon = "mdi:headphones"
+    _attr_translation_key = "solo"
     _attr_entity_registry_enabled_default = False
 
     def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
         super().__init__(hub, channel, "solo", [f"{channel.path}/solo"])
 
-    @property
-    def name(self) -> str:
-        return f"{self.channel_label} solo"
+    _what = "solo"
 
     @property
     def is_on(self) -> bool:
@@ -93,10 +89,10 @@ class SoloSwitch(ChannelEntity, SwitchEntity):
 class MuteGroupSwitch(StudioLiveEntity, SwitchEntity):
     """One of the console's mute groups, named as on the console."""
 
-    _attr_icon = "mdi:volume-variant-off"
+    _attr_translation_key = "mute_group"
 
     def __init__(self, hub: StudioLiveHub, group: int) -> None:
-        self.group = group
+        self.mute_group = group
         super().__init__(
             hub,
             f"mutegroup_{group}",
@@ -105,20 +101,20 @@ class MuteGroupSwitch(StudioLiveEntity, SwitchEntity):
 
     @property
     def name(self) -> str:
-        return self.hub.client.mute_group_name(self.group)
+        return self.hub.client.mute_group_name(self.mute_group)
 
     @property
     def is_on(self) -> bool:
-        return self.hub.client.is_mute_group_active(self.group)
+        return self.hub.client.is_mute_group_active(self.mute_group)
 
     @handle_errors
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.hub.client.set_mute_group(self.group, True)
+        await self.hub.client.set_mute_group(self.mute_group, True)
         self.async_write_ha_state()
 
     @handle_errors
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.hub.client.set_mute_group(self.group, False)
+        await self.hub.client.set_mute_group(self.mute_group, False)
         self.async_write_ha_state()
 
 
@@ -126,7 +122,7 @@ class SendEnabled(ChannelEntity, SwitchEntity):
     """Whether a channel is sent to an aux mix (on = sent)."""
 
     _attr_entity_registry_enabled_default = False
-    _attr_icon = "mdi:arrow-right-bold-box"
+    _attr_translation_key = "send"
 
     def __init__(self, hub: StudioLiveHub, channel: Channel, aux: Channel) -> None:
         self.aux = aux
@@ -134,7 +130,7 @@ class SendEnabled(ChannelEntity, SwitchEntity):
         super().__init__(hub, channel, f"send_aux{aux.number}_on", [self._key])
 
     @property
-    def name(self) -> str:
+    def legacy_name(self) -> str:
         return f"{self.channel_label} → {self.hub.label(self.aux)} send"
 
     @property

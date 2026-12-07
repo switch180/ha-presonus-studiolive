@@ -13,9 +13,11 @@
 
 ## Add the console
 
-**Settings → Devices & services → Add integration → PreSonus StudioLive**. Enter the console's IP address. Leave the port at 53000.
+Home Assistant finds StudioLive consoles on your network by itself (they announce themselves over UDP port 47809): a **Discovered** card appears under **Settings → Devices & services**. Select **Add**.
 
-The console's serial number identifies it, so an address change can be fixed with **Reconfigure** without losing entities.
+You can also go to **Settings → Devices & services → Add integration → PreSonus StudioLive**. It lists the consoles it finds; pick yours, or choose **Enter an address manually** and type its IP address (leave the port at 53000).
+
+The console's serial number identifies it. If the console gets a new IP address, Home Assistant follows it automatically the next time it hears the console (within 15 minutes); **Reconfigure** also changes the address. Removing the integration and adding the console again brings back the same device and entity IDs, so dashboards and automations keep working.
 
 ## Options
 
@@ -23,16 +25,35 @@ The console's serial number identifies it, so an address change can be fixed wit
 |---|---|---|
 | Volume up/down step | 1 dB | Step used by the media player's volume up/down |
 | Max level at 100% | 0 dB | The fader level that a media player volume of 100% stands for. Volume up and fades on a media player stop there. Raise it (up to +10 dB) only if your speakers need the headroom. The mixer card and the dB `number` faders always reach +10 dB. |
+| Turning a bus off mutes it | on | Bus media players support on/off: off = muted, on = unmuted (and back from −∞). They report *off* while muted or at −∞, else *playing*/*idle*; see [Bus media player state](entities.md#bus-media-player-state). Turn it off for the old always-*on* state. |
+| Report a long outage in Repairs | off | Adds an issue under **Settings → Repairs** after 15 minutes without the console, with steps to check; it clears itself when the console is back. No notifications. |
 | Input channels | off | Faders, mutes, solos, preamp gain and meters for the inputs, returns and talkback |
 | FX buses and FX returns | off | Media players, faders and mutes for the FX buses, and the FX returns |
 | Subgroups | off | Media players, faders and mutes for the subgroups |
 | DCA groups | off | DCA faders and mutes |
 | Per-input send entities | off | Send level and send on/off for every input × aux mix (needs **Input channels**; disabled by default) |
 
-Main, the aux buses and the mute groups always get entities. Turning a channel type off removes its entities from Home Assistant; the rest keep their entity IDs. Turning it back on brings them back with the same IDs.
+| Signal and clip sensors | off | Signal and Clip binary sensors per output bus, with their thresholds and timings (see [Entities](entities.md#signal-and-clip-sensors)) |
+
+Channel types and the signal/clip settings are in collapsible sections of the options form. Main, the aux buses and the mute groups always get entities. Turning a channel type off removes its entities from Home Assistant; the rest keep their entity IDs. Turning it back on brings them back with the same IDs.
 
 ## Remove the integration
 
 1. **Settings → Devices & services → PreSonus StudioLive** → ⋮ → **Delete**. This removes the console's device and entities; nothing on the console changes.
 2. To remove the files too: **Marketplace** → *PreSonus StudioLive* → ⋮ → **Remove**, then restart Home Assistant.
 3. Remove any `studiolive-mixer-card` cards from your dashboards and the StudioLive lines from your `recorder:` excludes.
+
+## Advanced YAML settings
+
+One rarely changed setting lives in `configuration.yaml` and is not in the options form. Restart Home Assistant after changing it.
+
+```yaml
+presonus_studiolive:
+  turn_on_default_db: -40   # dB, -84 to +10
+```
+
+| Setting | Default | Effect |
+|---|---|---|
+| `turn_on_default_db` (YAML only) | −40 dB | Level a bus goes to when it is turned on while its fader is at −∞ and Home Assistant doesn't know its previous level. Capped at **Max level at 100%**. |
+
+The console itself is still set up in the UI; this block only holds settings.

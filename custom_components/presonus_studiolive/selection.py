@@ -8,7 +8,14 @@ from typing import Any
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
-from .const import ALWAYS_KINDS, CHANNEL_KINDS, CONF_INPUTS, CONF_SEND_ENTITIES, OPTIONAL_KINDS
+from .const import (
+    ALWAYS_KINDS,
+    CHANNEL_KINDS,
+    CONF_INPUTS,
+    CONF_SEND_ENTITIES,
+    CONF_SIGNAL_SENSORS,
+    OPTIONAL_KINDS,
+)
 
 
 def selected_kinds(options: Mapping[str, Any]) -> frozenset[str]:
@@ -24,7 +31,7 @@ def sends_enabled(options: Mapping[str, Any]) -> bool:
     return bool(options.get(CONF_SEND_ENTITIES) and options.get(CONF_INPUTS))
 
 
-def _wanted(serial: str, unique_id: str, kinds: frozenset[str], sends: bool) -> bool:
+def _wanted(serial: str, unique_id: str, kinds: frozenset[str], sends: bool, signal: bool) -> bool:
     prefix = f"{serial}_"
     if not unique_id.startswith(prefix):
         return True
@@ -33,6 +40,8 @@ def _wanted(serial: str, unique_id: str, kinds: frozenset[str], sends: bool) -> 
         return True  # console-wide entity (mute group, project, connection, ...)
     if parts[0] not in kinds:
         return False
+    if parts[2] in ("signal", "clip"):
+        return signal
     return sends or not parts[2].startswith("send")
 
 
@@ -43,12 +52,17 @@ def async_remove_unselected(
     serial: str,
     kinds: frozenset[str],
     sends: bool,
+    signal: bool = False,
 ) -> int:
     """Remove registry entries of categories that are no longer selected."""
     registry = er.async_get(hass)
     removed = 0
     for reg_entry in er.async_entries_for_config_entry(registry, entry_id):
-        if not _wanted(serial, reg_entry.unique_id, kinds, sends):
+        if not _wanted(serial, reg_entry.unique_id, kinds, sends, signal):
             registry.async_remove(reg_entry.entity_id)
             removed += 1
     return removed
+
+
+def signal_enabled(options: Mapping[str, Any]) -> bool:
+    return bool(options.get(CONF_SIGNAL_SENSORS))

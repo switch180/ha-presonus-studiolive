@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections import defaultdict
+import time
+from collections import defaultdict, deque
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from aiostudiolive import StudioLiveClient
+from aiostudiolive import StudioLiveClient, position_to_db
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.util import dt as dt_util
 
-from .const import CHANNEL_KINDS, DOMAIN
+from .const import BUS_KINDS, CHANNEL_KINDS, DOMAIN, MIN_DB
+from .signal import BusDetector, DetectorConfig, detector_path
 
 if TYPE_CHECKING:
     from .meters import MeterHub
@@ -35,12 +39,29 @@ MAX_CHANNELS = {
     "filtergroup": 24,
 }
 
+
+def _duration(delta: timedelta | None) -> str:
+    if delta is None:
+        return "an outage"
+    seconds = int(delta.total_seconds())
+    if seconds < 120:
+        return f"{seconds} s"
+    return f"{seconds // 60} min {seconds % 60} s"
+
+
+def _split(path: str) -> tuple[str, int]:
+    kind, ch = path.split("/", 1)
+    return kind, int(ch.removeprefix("ch"))
+
+
 # Console updates can arrive at ~60 Hz while a fader is dragged; entity state writes are
 # coalesced to at most this rate (latest value wins).
 COALESCE_SECONDS = 0.05
+# A fader position is remembered (for turn_on from -inf) once it has been held this long.
+LEVEL_HOLD_SECONDS = 1.5
 
 
-@dataclass(slots=True)
+@dataclass(slots=True, frozen=True)
 class Channel:
     """A channel or bus on the console."""
 
@@ -62,6 +83,11 @@ class StudioLiveHub:
     # channel kinds that get entities (see selection.py); all kinds when not given
     kinds: frozenset[str] = frozenset(CHANNEL_KINDS)
     sends: bool = False
+    detector_cfg: DetectorConfig | None = None
+    detectors: dict[str, BusDetector] = field(default_factory=dict)
+    _last_level: dict[str, float] = field(default_factory=dict)
+    # latest fader position per channel and when it arrived (see _remember_level)
+    _level_candidate: dict[str, tuple[float, float]] = field(default_factory=dict)
     _path_listeners: dict[str, list[Listener]] = field(default_factory=lambda: defaultdict(list))
     _all_listeners: list[Listener] = field(default_factory=list)
     _unsubs: list[Callable[[], None]] = field(default_factory=list)
@@ -70,10 +96,82 @@ class StudioLiveHub:
     _failing: set[int] = field(default_factory=set)
     _fades: dict[str, asyncio.Task[None]] = field(default_factory=dict)
     _offline_logged: bool = False
+    console_device_id: str | None = None
+    # connection history (diagnostics, Connection attributes, Offline since sensor)
+    connected_since: datetime | None = None
+    offline_since: datetime | None = None
+    disconnects: deque[dict[str, Any]] = field(default_factory=lambda: deque(maxlen=10))
+    connection_listeners: list[Callable[[bool], None]] = field(default_factory=list)
 
     def start(self) -> None:
         self._unsubs.append(self.client.on_change(self._on_change))
         self._unsubs.append(self.client.on_connection(self._on_connection))
+        if self.client.connected:
+            self.connected_since = dt_util.utcnow()
+        for kind in BUS_KINDS:
+            for ch in self.channels(kind):
+                self._remember_level(
+                    ch.path, self.client.get_float(f"{ch.path}/volume"), settled=True
+                )
+
+    def start_detectors(self) -> None:
+        """Run a signal/clip detector per bus from the meters (signal sensing option on)."""
+        if self.detector_cfg is None or self.meters is None or not self.meters.running:
+            return  # no meters: no detectors, so players report playing (not stuck idle)
+        for kind in BUS_KINDS:
+            for ch in self.channels(kind):
+                if self.bus_of(ch) == ch:
+                    self.detectors[ch.path] = BusDetector(self.detector_cfg)
+        if self.detectors:
+            self._unsubs.append(self.meters.listen_sensor(self._sample_detectors))
+
+    def _sample_detectors(self) -> None:
+        assert self.meters is not None
+        now = time.monotonic()
+        for path, detector in self.detectors.items():
+            channel = Channel(*_split(path))
+            peaks = [self.meters.window_peak(path)]
+            if (partner := self.linked_partner(channel)) is not None:
+                peaks.append(self.meters.window_peak(partner.path))
+            values = [p for p in peaks if p is not None]
+            if detector.update(max(values) if values else None, now):
+                for listener in self._path_listeners.get(detector_path(path), ()):
+                    self._queue(listener)
+
+    def detector(self, bus: Channel) -> BusDetector | None:
+        return self.detectors.get(bus.path)
+
+    def _remember_level(
+        self, channel_path: str, position: float | None, *, settled: bool = False
+    ) -> None:
+        """Track the last level a fader *rested* at, not the steps of a fade or drag.
+
+        A position counts once it has been held for LEVEL_HOLD_SECONDS; so after a fade or
+        a drag down to -inf, turn_on restores the level from before it, not -80 dB.
+        """
+        if position is None:
+            return
+        now = time.monotonic()
+        previous = self._level_candidate.get(channel_path)
+        if previous is not None and now - previous[1] >= LEVEL_HOLD_SECONDS:
+            self._keep_level(channel_path, previous[0])
+        self._level_candidate[channel_path] = (
+            position,
+            now - LEVEL_HOLD_SECONDS if settled else now,
+        )
+        if settled:
+            self._keep_level(channel_path, position)
+
+    def _keep_level(self, channel_path: str, position: float) -> None:
+        if position > 0 and position_to_db(position) > MIN_DB:
+            self._last_level[channel_path] = position
+
+    def last_level(self, channel: Channel) -> float | None:
+        """The last fader position above -inf this channel rested at."""
+        candidate = self._level_candidate.get(channel.path)
+        if candidate is not None and time.monotonic() - candidate[1] >= LEVEL_HOLD_SECONDS:
+            self._keep_level(channel.path, candidate[0])
+        return self._last_level.get(channel.path)
 
     def stop(self) -> None:
         for unsub in self._unsubs:
@@ -108,23 +206,46 @@ class StudioLiveHub:
                 self._failing.discard(key)
 
     def _on_connection(self, connected: bool) -> None:
-        # Log each outage once, and its end once (Quality Scale: log-when-unavailable).
+        # Log each outage once (warning) and its end once (Quality Scale: log-when-unavailable).
+        now = dt_util.utcnow()
         if not connected and not self._offline_logged:
             self._offline_logged = True
-            _LOGGER.info(
-                "Lost the connection to the StudioLive console at %s; "
-                "its entities are unavailable until it reconnects",
+            self.offline_since = now
+            _LOGGER.warning(
+                "Lost the connection to the StudioLive console at %s (it stopped answering "
+                "or the network dropped); its entities are unavailable until it reconnects",
                 self.client.host,
             )
         elif connected and self._offline_logged:
             self._offline_logged = False
-            _LOGGER.info("Reconnected to the StudioLive console at %s", self.client.host)
+            down = (now - self.offline_since) if self.offline_since else None
+            if self.offline_since is not None:
+                self.disconnects.append(
+                    {
+                        "disconnected": self.offline_since.isoformat(),
+                        "reconnected": now.isoformat(),
+                        "seconds": round(down.total_seconds(), 1) if down else None,
+                    }
+                )
+            self.offline_since = None
+            self.connected_since = now
+            _LOGGER.info(
+                "Reconnected to the StudioLive console at %s after %s",
+                self.client.host,
+                _duration(down),
+            )
+        elif connected:
+            self.connected_since = self.connected_since or now
+        for listener in list(self.connection_listeners):
+            listener(connected)
         self._notify_all()
 
-    def _on_change(self, path: str, _value: Any) -> None:
+    def _on_change(self, path: str, value: Any) -> None:
         if not path:  # full state reload
             self._notify_all()
             return
+        if path.endswith("/volume") and isinstance(value, int | float):
+            self._remember_level(path.removesuffix("/volume"), float(value))
         for listener in self._path_listeners.get(path, ()):
             self._queue(listener)
 
@@ -179,17 +300,58 @@ class StudioLiveHub:
             task.cancel()
 
     # ---------------------------------------------------------------- devices
+    @property
+    def console_name(self) -> str:
+        return str(self.client.get("global/devicename") or self.client.model or "StudioLive")
+
     def console_device_info(self) -> DeviceInfo:
         client = self.client
         return DeviceInfo(
             identifiers={(DOMAIN, self.serial)},
             manufacturer="PreSonus",
             model=client.model,
-            name=client.get("global/devicename") or client.model or "StudioLive",
+            name=self.console_name,
             serial_number=self.serial,
             sw_version=client.firmware,
             configuration_url="https://www.presonus.com/",
         )
+
+    def bus_of(self, channel: Channel) -> Channel | None:
+        """The output bus (odd side of a linked pair) that ``channel`` belongs to, if any."""
+        if channel.kind not in BUS_KINDS:
+            return None
+        partner = self.linked_partner(channel)
+        if partner is not None and partner.number < channel.number:
+            return partner
+        return channel
+
+    def bus_device_id(self, bus: Channel) -> str:
+        return f"{self.serial}_bus_{bus.kind}_{bus.number}"
+
+    def bus_device_name(self, bus: Channel) -> str:
+        """The bus's console name ("Monitors"), else its label ("Aux 5/6", "Main")."""
+        if (name := self.custom_name(bus)) is not None:
+            return name
+        partner = self.linked_partner(bus)
+        base = self.base_label(bus)
+        return f"{base}/{partner.number}" if partner is not None else base
+
+    def bus_device_info(self, bus: Channel) -> DeviceInfo:
+        partner = self.linked_partner(bus)
+        model = f"{self.base_label(bus)}/{partner.number}" if partner else self.base_label(bus)
+        return DeviceInfo(
+            identifiers={(DOMAIN, self.bus_device_id(bus))},
+            manufacturer="PreSonus",
+            model=f"Output bus {model}",
+            name=self.bus_device_name(bus),
+            # via_device (identifier) is deprecated for device creation in HA 2027.8
+            **({"via_device_id": self.console_device_id} if self.console_device_id else {}),
+        )
+
+    def bus_device_ids(self) -> set[str]:
+        """Device identifiers of the buses that get entities now."""
+        buses = {self.bus_of(ch) for kind in BUS_KINDS for ch in self.channels(kind)}
+        return {self.bus_device_id(bus) for bus in buses if bus is not None}
 
     # ------------------------------------------------------------------ model
     def channels(self, kind: str) -> list[Channel]:
@@ -207,10 +369,15 @@ class StudioLiveHub:
     def all_channels(self) -> list[Channel]:
         return [ch for kind in CHANNEL_KINDS for ch in self.channels(kind)]
 
-    def label(self, channel: Channel) -> str:
-        """Human label, e.g. 'Aux 5 Monitors' or 'Main'."""
+    def base_label(self, channel: Channel) -> str:
+        """'Aux 5', 'Ch 3' or 'Main'."""
         prefix = CHANNEL_KINDS.get(channel.kind, channel.kind)
-        base = prefix if channel.kind in ("main", "talkback") else f"{prefix} {channel.number}"
+        return prefix if channel.kind in ("main", "talkback") else f"{prefix} {channel.number}"
+
+    def custom_name(self, channel: Channel) -> str | None:
+        """The name given on the console, or None while it has its default name."""
+        prefix = CHANNEL_KINDS.get(channel.kind, channel.kind)
+        base = self.base_label(channel)
         name = self.client.channel_name(channel.path)
         generic = {
             None,
@@ -219,7 +386,13 @@ class StudioLiveHub:
             f"Ch. {channel.number}",
             f"{prefix} {channel.number}",
         }
-        return base if name in generic else f"{base} {name}"
+        return None if name in generic else name
+
+    def label(self, channel: Channel) -> str:
+        """Human label, e.g. 'Aux 5 Monitors' or 'Main'."""
+        base = self.base_label(channel)
+        name = self.custom_name(channel)
+        return base if name is None else f"{base} {name}"
 
     def linked_partner(self, channel: Channel) -> Channel | None:
         """For a linked odd/even bus pair, return the other side."""

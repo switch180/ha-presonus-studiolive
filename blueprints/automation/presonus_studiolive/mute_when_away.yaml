@@ -1,0 +1,48 @@
+blueprint:
+  name: StudioLive - mute when everyone leaves
+  description: >-
+    Turns StudioLive buses off (muted) when the home becomes empty, and optionally back on
+    (unmuted, back to their level) when someone arrives.
+  domain: automation
+  source_url: https://github.com/switch180/ha-presonus-studiolive/blob/main/blueprints/automation/presonus_studiolive/mute_when_away.yaml
+  input:
+    home:
+      name: People at home
+      description: A zone (e.g. zone.home, its state is the number of people in it).
+      default: zone.home
+      selector:
+        entity:
+          filter:
+            - domain: zone
+    buses:
+      name: Buses
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: presonus_studiolive
+              domain: media_player
+    unmute_on_arrival:
+      name: Unmute when someone arrives
+      default: false
+      selector:
+        boolean:
+mode: single
+variables:
+  unmute: !input unmute_on_arrival
+triggers:
+  - trigger: numeric_state
+    entity_id: !input home
+    below: 1
+    id: empty
+  - trigger: numeric_state
+    entity_id: !input home
+    above: 0
+    id: arrived
+conditions:
+  - condition: template
+    value_template: "{{ trigger.id == 'empty' or unmute }}"
+actions:
+  - action: "media_player.{{ 'turn_off' if trigger.id == 'empty' else 'turn_on' }}"
+    target:
+      entity_id: !input buses

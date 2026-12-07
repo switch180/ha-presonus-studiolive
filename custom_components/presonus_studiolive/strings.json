@@ -2,6 +2,13 @@
   "config": {
     "step": {
       "user": {
+        "title": "Add a StudioLive console",
+        "description": "These consoles were found on your network.",
+        "data": {
+          "device": "Console"
+        }
+      },
+      "manual": {
         "title": "Connect to a StudioLive console",
         "description": "Enter the IP address or host name of your StudioLive Series III console.",
         "data": {
@@ -12,6 +19,10 @@
           "host": "For example 10.0.1.42. Give the console a reserved IP address in your router.",
           "port": "UCNet control port (53000 unless you changed it)."
         }
+      },
+      "discovery_confirm": {
+        "title": "Add {name}?",
+        "description": "A {model} called {name} was found at {host}."
       },
       "reconfigure": {
         "title": "Change the console address",
@@ -27,13 +38,15 @@
     },
     "error": {
       "cannot_connect": "Could not connect to the console. Check the address and that the console is on the network.",
-      "unknown": "Unexpected error"
+      "unknown": "Unexpected error",
+      "no_serial": "The console didn't report its serial number, which identifies it. Update its firmware and try again."
     },
     "abort": {
       "already_configured": "This console is already configured.",
       "reconfigure_successful": "The console address was updated.",
       "wrong_device": "That address belongs to a different console."
-    }
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "step": {
@@ -42,16 +55,45 @@
         "data": {
           "volume_step_db": "Volume up/down step (dB)",
           "max_level_db": "Max level at 100% (dB)",
-          "include_inputs": "Input channels (inputs, returns, talkback)",
-          "include_fx": "FX buses and FX returns",
-          "include_subgroups": "Subgroups",
-          "include_dcas": "DCA groups",
-          "send_entities": "Per-input sends to each aux mix (needs input channels; many entities, disabled by default)"
+          "power_is_mute": "Turning a bus off mutes it",
+          "outage_repair": "Report a long outage in Repairs"
         },
         "data_description": {
-          "max_level_db": "Fader level a media player volume of 100% stands for. 0 dB (unity) is the safe default; +10 dB is the top of the fader. The mixer card and the dB faders are not limited."
+          "max_level_db": "Fader level a media player volume of 100% stands for. 0 dB (unity) is the safe default; +10 dB is the top of the fader. The mixer card and the dB faders are not limited.",
+          "power_is_mute": "Bus media players can be turned on and off: off mutes the bus (both sides of a linked pair), on unmutes it. They show as off while muted and playing otherwise, so voice commands like \"turn off the monitors\" or \"turn it down\" work.",
+          "outage_repair": "Adds an issue under Settings → Repairs when the console has been unreachable for 15 minutes, and removes it when it's back. No notifications."
         },
-        "description": "Main, the aux buses and the mute groups always get entities. Turn on more channel types below. Turning one off removes its entities."
+        "description": "Volume behaviour of the bus media players, which channels get entities, and optional signal/clip sensors.",
+        "sections": {
+          "channels": {
+            "name": "Channels",
+            "description": "Main, the aux buses and the mute groups always get entities. Turning a type off removes its entities.",
+            "data": {
+              "include_inputs": "Input channels (inputs, returns, talkback)",
+              "include_fx": "FX buses and FX returns",
+              "include_subgroups": "Subgroups",
+              "include_dcas": "DCA groups",
+              "send_entities": "Per-input sends to each aux mix (needs input channels; many entities, disabled by default)"
+            }
+          },
+          "meters": {
+            "name": "Signal and clip sensors",
+            "description": "Binary sensors per output bus, from the live meters.",
+            "data": {
+              "signal_sensors": "Signal and clip sensors for each output bus",
+              "signal_threshold_dbfs": "Signal threshold (dBFS)",
+              "signal_on_delay": "Signal on after (s)",
+              "signal_off_hold": "Signal off after silence of (s)",
+              "clip_threshold_dbfs": "Clip threshold (dBFS)",
+              "clip_hold": "Clip stays on for (s)"
+            },
+            "data_description": {
+              "signal_sensors": "A Signal sensor (on while audio is present) and a Clip sensor (on for a while after a peak near full scale) per bus, from the live meters. They change state rarely, so they are fine to keep in history.",
+              "signal_threshold_dbfs": "Audio at or above this peak level counts as signal.",
+              "signal_off_hold": "Signal turns off only after this long below the threshold."
+            }
+          }
+        }
       }
     }
   },
@@ -90,6 +132,57 @@
     },
     "no_fade_target": {
       "message": "Choose at least one StudioLive bus media player or fader to fade."
+    },
+    "no_project": {
+      "message": "No project is loaded on the console, so there are no scenes to recall. Recall a project first."
+    }
+  },
+  "selector": {
+    "device": {
+      "options": {
+        "manual": "Enter an address manually"
+      }
+    }
+  },
+  "issues": {
+    "console_offline": {
+      "title": "{name} has been offline for {minutes} minutes",
+      "description": "Home Assistant can't reach the StudioLive console at {host}. It keeps retrying and this issue clears itself when the console is back.\\n\\nCheck that:\\n- the console is switched on and its network cable is connected;\\n- it still has the address {host} (give it a reserved IP address in your router; Home Assistant also follows it automatically when it announces a new one);\\n- nothing between Home Assistant and the console blocks TCP port 53000.\\n\\nIf the console's control service hangs, switching the console off and on again fixes it."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connection": {
+        "name": "Connection"
+      },
+      "solo_active": {
+        "name": "Solo active"
+      },
+      "signal": {
+        "name": "Signal"
+      },
+      "clip": {
+        "name": "Clip"
+      }
+    },
+    "select": {
+      "project": {
+        "name": "Project"
+      },
+      "scene": {
+        "name": "Scene"
+      }
+    },
+    "sensor": {
+      "loaded_project": {
+        "name": "Loaded project"
+      },
+      "loaded_scene": {
+        "name": "Loaded scene"
+      },
+      "offline_since": {
+        "name": "Offline since"
+      }
     }
   }
 }

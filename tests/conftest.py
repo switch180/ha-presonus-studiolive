@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from aiostudiolive.testing import FakeMixer
@@ -31,6 +32,13 @@ def auto_enable_custom_integrations(enable_custom_integrations: Any) -> None:
 @pytest.fixture(autouse=True)
 def allow_sockets(socket_enabled: Any) -> None:
     """The fake console listens on a local TCP socket."""
+
+
+@pytest.fixture(autouse=True)
+def no_discovery() -> Iterator[AsyncMock]:
+    """No UDP discovery in tests unless a test sets found consoles."""
+    with patch("custom_components.presonus_studiolive.discovery.discover", return_value=[]) as mock:
+        yield mock
 
 
 @pytest.fixture

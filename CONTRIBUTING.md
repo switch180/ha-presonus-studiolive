@@ -5,7 +5,7 @@
 Before you push, `ruff check .`, `ruff format --check .` and `node --check custom_components/presonus_studiolive/frontend/studiolive-mixer-card.js` must pass. The tests use pytest-homeassistant-custom-component, which runs on Linux only. On Windows or macOS run them in Docker:
 
 ```sh
-docker run --rm -v "$PWD:/w" -w /w python:3.14 sh -c "pip install -q -r requirements_test.txt && pytest -q"
+docker run --rm -v "$PWD:/w" -w /w python:3.14 sh -c "pip install -q -r requirements_test.txt && pytest -q --cov=custom_components/presonus_studiolive --cov-fail-under=95"
 ```
 
 ## Fast test loop (prereleases)

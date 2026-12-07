@@ -2,11 +2,17 @@
 
 Entity names come from the channel names on the console, for example "Aux 5 Monitors".
 
+## Devices
+
+The console is one device. Each output bus (Main, each aux bus, and FX buses and subgroups when they're turned on) is its own device under it, named as on the console: for example **Monitors** for a linked Aux 5/6 pair or **Sub** for Aux 7. A bus device holds that bus's media player, faders, mutes, solos and meters, so you can put it in an area, e.g. Monitors in the Living room. Input channels, mute groups, project/scene and the connection sensor stay on the console device.
+
+Entity IDs don't depend on these devices: they are the same as in earlier versions, for example `media_player.studiolive_24r_aux_5_6_monitors`, also after removing and re-adding the integration.
+
 By default you get Main, the aux buses, the mute groups and the console-wide entities. Inputs, FX, subgroups, DCAs and sends are options (**Settings → Devices & services → PreSonus StudioLive → Configure**); see [Options](install.md#options).
 
 | Entity | Per | Notes |
 |---|---|---|
-| `media_player` | Main, each Aux, FX bus and Subgroup | Volume 100% = the **Max level at 100%** option (0 dB, unity, by default), so voice commands, tiles and Music Assistant can't push the bus into overdrive. Volume up/down steps in dB and stops at that level. Mute. A linked stereo pair is one entity ("Aux 5/6 Monitors"). Attributes: `volume_db`, `max_db`, `fader_position` (raw fader 0–1 over the full −84…+10 dB range), `path`, `linked_with`. |
+| `media_player` | Main, each Aux, FX bus and Subgroup | Turning it **off mutes** the bus (both sides of a linked pair) and **on unmutes** it (option **Turning a bus off mutes it**, on by default); see [Bus state](#bus-media-player-state). Volume 100% = the **Max level at 100%** option (0 dB, unity, by default), so voice commands, tiles and Music Assistant can't push the bus into overdrive. Volume up/down steps in dB and stops at that level. Mute. A linked stereo pair is one entity ("Aux 5/6 Monitors"). Attributes: `volume_db`, `max_db`, `is_volume_muted` (also while off), `fader_position` (raw fader 0–1 over the full −84…+10 dB range), `path`, `linked_with`. |
 | `number` … volume | every channel and bus | Fader level in dB (−84 to +10). DCA faders are disabled by default. |
 | `switch` … mute | every channel and bus | |
 | `switch` … solo | inputs, returns, FX returns, aux buses, subgroups, DCAs | Disabled by default. Main and FX buses have no solo. |
@@ -14,9 +20,11 @@ By default you get Main, the aux buses, the mute groups and the console-wide ent
 | `switch` mute groups 1–8 | console | Named as on the console ("Mute group 3" when unnamed). On = the group's mutes are engaged. |
 | `number` … preamp gain | inputs | Analog preamp gain in dB. Disabled by default; unavailable when the input source is digital. |
 | `number` / `switch` … send | input × aux | Only when the **Per-input send entities** option is on |
-| `select` Project / Scene | console | Recalls a project, or a scene in the current project |
+| `select` Project / Scene | console | Recalls a project, or a scene in the loaded project. The scene list follows the project loaded on the console; empty slots aren't listed. With no project loaded, Scene has no options and recalling one says so. |
 | `sensor` Loaded project / scene | console | |
-| `binary_sensor` Connection | console | Diagnostic |
+| `binary_sensor` Connection | console | Diagnostic. Attributes: `since` (when the link last came up or went down), `outages` (recent outage count) |
+| `sensor` Offline since | console | Diagnostic timestamp: when the console went offline; unknown while connected. Always available, so a dashboard can show "offline since 19:24". |
+| `binary_sensor` … Signal / Clip | each output bus | Only with the **Signal and clip sensors** option; see below |
 | `sensor` … meter | Main L and R, each aux bus, each input | Peak level of the last second in dB (0 = full scale). Diagnostic, disabled by default; see below. A channel the console doesn't meter stays unknown. |
 
 ## Meters and the recorder
@@ -41,6 +49,34 @@ recorder:
       - number.studiolive_24r_*
       - media_player.studiolive_24r_*
 ```
+
+## Bus media player state
+
+With **Turning a bus off mutes it** on (the default):
+
+| State | When |
+|---|---|
+| `off` | The bus is muted, or its fader is at −∞. For a linked pair, the odd (master) side counts. |
+| `playing` | On, and the bus's signal detector hears audio. Also whenever it is on and **Signal and clip sensors** is off. |
+| `idle` | On, and the signal detector hears silence (signal sensing on). |
+
+Playing and idle come from the same detector as the bus's **Signal** sensor, with the same settings, so they always agree. Audio never turns the bus off: off only means muted or −∞.
+
+- **Turn off:** mutes the bus (both sides of a linked pair).
+- **Turn on:** unmutes it. If the fader is at −∞, it also goes back to the last level Home Assistant saw for that bus. If none is known, it goes to the YAML setting `turn_on_default_db` (−40 dB unless set; see [Advanced YAML settings](install.md#advanced-yaml-settings)), never above **Max level at 100%**. A fader above −∞ isn't touched.
+
+With the option off, bus media players are always `on`, as before v0.5.
+
+## Signal and clip sensors
+
+Turn on **Signal and clip sensors** in the options (section *Signal and clip sensors*) to get two binary sensors on each output bus device:
+
+- **Signal** (device class *sound*): on once the bus's peak level has stayed at or above the threshold (−50 dBFS by default, −90 to −10) for the on delay (1 s), off after the off hold (30 s) without audio.
+- **Clip** (device class *problem*): on when the bus peaks at or above the clip threshold (−0.5 dBFS), and stays on for the clip hold (30 s) after the last clip.
+
+They're computed from the live meters once a second inside Home Assistant and only change state on those edges, so they are fine to keep in history. A linked pair uses the louder side.
+
+A blueprint mutes a bus (or turns off an amplifier plug) after silence; see [Automations](automations.md). Direct import: [mute after silence](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fswitch180%2Fha-presonus-studiolive%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fpresonus_studiolive%2Fmute_after_silence.yaml).
 
 ## Action: `presonus_studiolive.fade`
 
@@ -70,3 +106,11 @@ When an action can't reach the console, the automation trace and the phone toast
 - **Send level** is how much of an input goes into an aux mix.
 
 Use volume for "turn the speakers up or down".
+
+## Voice (Assist)
+
+With **Turning a bus off mutes it** on, these work once the bus media players are exposed to Assist:
+
+- "Turn off the monitors" / "Turn on the sub" (mute / unmute);
+- "Set the monitors to 30%" (100% = **Max level at 100%**);
+- "Turn it down" / "Turn down the living room" (relative volume picks players that are playing, i.e. not muted). Put each bus device in its room's area for area commands.

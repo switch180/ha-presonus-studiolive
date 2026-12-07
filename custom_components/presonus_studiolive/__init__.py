@@ -3,24 +3,49 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
+import voluptuous as vol
 from aiostudiolive import CannotConnect, StudioLiveClient
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
+from homeassistant.util.hass_dict import HassKey
 
-from .const import CARD_URL, DEFAULT_PORT, DOMAIN
+from .const import (
+    CARD_URL,
+    CONF_OUTAGE_REPAIR,
+    CONF_TURN_ON_DEFAULT_DB,
+    DEFAULT_PORT,
+    DEFAULT_TURN_ON_DB,
+    DOMAIN,
+    MAX_DB,
+    MIN_DB,
+    OUTAGE_REPAIR_AFTER_MINUTES,
+    YAML_SETTINGS,
+)
+from .discovery import async_start_discovery
 from .hub import StudioLiveHub
 from .meters import MeterHub, async_register_websocket
-from .selection import async_remove_unselected, selected_kinds, sends_enabled
+from .selection import (
+    async_remove_unselected,
+    selected_kinds,
+    sends_enabled,
+    signal_enabled,
+)
 from .services import async_setup_services
+from .signal import DetectorConfig
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -33,13 +58,30 @@ PLATFORMS: list[Platform] = [
     Platform.SWITCH,
 ]
 
-CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+# Consoles are set up in the UI. The optional YAML block holds settings that are rarely
+# changed and deliberately not in the options form.
+CONFIG_SCHEMA = vol.Schema(
+    {
+        vol.Optional(DOMAIN): vol.Schema(
+            {
+                vol.Optional(CONF_TURN_ON_DEFAULT_DB, default=DEFAULT_TURN_ON_DB): vol.All(
+                    vol.Coerce(float), vol.Range(min=MIN_DB, max=MAX_DB)
+                ),
+            }
+        )
+    },
+    extra=vol.ALLOW_EXTRA,
+)
 
 type StudioLiveConfigEntry = ConfigEntry[StudioLiveHub]
 
+# when setup first failed to reach each entry's console (startup Repairs issue)
+FIRST_FAILURE: HassKey[dict[str, datetime]] = HassKey(f"{DOMAIN}_first_failure")
+
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Serve and register the bundled Lovelace mixer card."""
+    """Read the YAML settings; serve the mixer card; register the action and discovery."""
+    hass.data[YAML_SETTINGS] = config.get(DOMAIN) or {CONF_TURN_ON_DEFAULT_DB: DEFAULT_TURN_ON_DB}
     card = Path(__file__).parent / "frontend" / "studiolive-mixer-card.js"
     await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(card), True)])
     if "frontend" in hass.config.components:
@@ -49,6 +91,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}")
     async_register_websocket(hass)
     async_setup_services(hass)
+    async_start_discovery(hass)
     return True
 
 
@@ -62,6 +105,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
     try:
         await client.connect()
     except CannotConnect as err:
+        _async_offline_at_startup(hass, entry)
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
             translation_key="cannot_connect",
@@ -83,15 +127,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
         entry.unique_id or client.serial or entry.entry_id,
         kinds=selected_kinds(entry.options),
         sends=sends_enabled(entry.options),
+        detector_cfg=DetectorConfig.from_options(entry.options),
     )
+    # The console device first, so bus devices can point at it (via_device_id).
+    hub.console_device_id = (
+        dr.async_get(hass)
+        .async_get_or_create(config_entry_id=entry.entry_id, **hub.console_device_info())
+        .id
+    )
+    _async_track_outage(hass, entry, hub)
     # Categories turned off in the options are not created; drop their old registry entries.
-    async_remove_unselected(hass, entry.entry_id, hub.serial, hub.kinds, hub.sends)
+    async_remove_unselected(
+        hass, entry.entry_id, hub.serial, hub.kinds, hub.sends, signal_enabled(entry.options)
+    )
     hub.start()
     hub.meters = MeterHub(hass, client, entry.entry_id)
     entry.runtime_data = hub
     try:
         await hub.meters.start()
+        hub.start_detectors()
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        _async_remove_stale_devices(hass, entry, hub)
     except Exception:
         await hub.meters.stop()
         hub.stop()
@@ -99,6 +155,105 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
         raise
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+def _issue_id(entry: StudioLiveConfigEntry) -> str:
+    return f"console_offline_{entry.entry_id}"
+
+
+@callback
+def _async_offline_at_startup(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> None:
+    """Setup keeps retrying while the console is off; with the option on, report a long wait."""
+    first = hass.data.setdefault(FIRST_FAILURE, {}).setdefault(entry.entry_id, dt_util.utcnow())
+    if entry.options.get(CONF_OUTAGE_REPAIR, False) and dt_util.utcnow() - first >= timedelta(
+        minutes=OUTAGE_REPAIR_AFTER_MINUTES
+    ):
+        _async_create_offline_issue(hass, entry)
+
+
+@callback
+def _async_create_offline_issue(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> None:
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _issue_id(entry),
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="console_offline",
+        translation_placeholders={
+            "name": entry.title,
+            "host": entry.data[CONF_HOST],
+            "minutes": str(OUTAGE_REPAIR_AFTER_MINUTES),
+        },
+    )
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> None:
+    """Deleting the integration also drops its Repairs issue."""
+    ir.async_delete_issue(hass, DOMAIN, _issue_id(entry))
+    hass.data.get(FIRST_FAILURE, {}).pop(entry.entry_id, None)
+
+
+def _async_track_outage(
+    hass: HomeAssistant, entry: StudioLiveConfigEntry, hub: StudioLiveHub
+) -> None:
+    """Optionally raise a Repairs issue after a long outage; clear it on reconnect."""
+    issue_id = _issue_id(entry)
+    hass.data.get(FIRST_FAILURE, {}).pop(entry.entry_id, None)  # connected now
+    ir.async_delete_issue(hass, DOMAIN, issue_id)
+    if not entry.options.get(CONF_OUTAGE_REPAIR, False):
+        return
+    cancel: list[CALLBACK_TYPE] = []
+
+    @callback
+    def _raise(_now: Any) -> None:
+        cancel.clear()
+        _async_create_offline_issue(hass, entry)
+
+    @callback
+    def _on_connection(connected: bool) -> None:
+        while cancel:
+            cancel.pop()()
+        if connected:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+        else:
+            cancel.append(
+                async_call_later(hass, timedelta(minutes=OUTAGE_REPAIR_AFTER_MINUTES), _raise)
+            )
+
+    hub.connection_listeners.append(_on_connection)
+
+    @callback
+    def _stop() -> None:
+        while cancel:
+            cancel.pop()()
+        hub.connection_listeners.remove(_on_connection)
+
+    entry.async_on_unload(_stop)
+
+
+def _current_device_ids(hub: StudioLiveHub) -> set[str]:
+    return {hub.serial} | hub.bus_device_ids()
+
+
+def _async_remove_stale_devices(
+    hass: HomeAssistant, entry: StudioLiveConfigEntry, hub: StudioLiveHub
+) -> None:
+    """Drop bus devices that no longer exist (unlinked pair, channel type turned off)."""
+    registry = dr.async_get(hass)
+    current = _current_device_ids(hub)
+    for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+        ids = {ident for domain, ident in device.identifiers if domain == DOMAIN}
+        if ids and not ids & current:
+            registry.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: StudioLiveConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Allow deleting a device only when it is no longer on the console."""
+    ids = {ident for domain, ident in device.identifiers if domain == DOMAIN}
+    return not ids & _current_device_ids(entry.runtime_data)
 
 
 async def _async_reload(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> None:

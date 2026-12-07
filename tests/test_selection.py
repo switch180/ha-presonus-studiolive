@@ -49,7 +49,9 @@ def _kinds(hass: HomeAssistant, entry: MockConfigEntry) -> set[str]:
 
 async def _set_options(hass: HomeAssistant, entry: MockConfigEntry, **options: bool) -> None:
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], options)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"channels": options, "meters": {}}
+    )
     assert result["type"] == "create_entry"
     await hass.async_block_till_done()
 
