@@ -142,3 +142,17 @@ async def test_cap_plus_10_is_raw_position(
         "media_player", "volume_set", {"entity_id": AUX7, "volume_level": 1.0}, blocking=True
     )
     await _wait(lambda: mixer.values["aux/ch7/volume"] == 1.0)
+
+
+async def test_card_fader_needs_control_permission(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    mixer: FakeMixer,
+    hass_ws_client: WebSocketGenerator,
+    hass_read_only_access_token: str,
+) -> None:
+    ws = await hass_ws_client(hass, hass_read_only_access_token)
+    await ws.send_json_auto_id({"type": f"{DOMAIN}/set_fader", "entity_id": AUX7, "position": 1.0})
+    msg = await ws.receive_json()
+    assert not msg["success"]
+    assert msg["error"]["code"] == "unauthorized"
