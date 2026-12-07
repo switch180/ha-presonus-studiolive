@@ -33,6 +33,8 @@ from .hub import Channel, StudioLiveHub
 
 PARALLEL_UPDATES = 0
 
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
