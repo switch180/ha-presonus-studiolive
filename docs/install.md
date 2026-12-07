@@ -30,7 +30,9 @@ The console's serial number identifies it, so an address change can be fixed wit
 | DCA groups | off | DCA faders and mutes |
 | Per-input send entities | off | Send level and send on/off for every input × aux mix (needs **Input channels**; disabled by default) |
 
-Main, the aux buses and the mute groups always get entities. Turning a channel type off removes its entities from Home Assistant; the rest keep their entity IDs. Turning it back on brings them back with the same IDs.
+| Signal and clip sensors | off | Signal and Clip binary sensors per output bus, with their thresholds and timings (see [Entities](entities.md#signal-and-clip-sensors)) |
+
+Channel types and the signal/clip settings are in collapsible sections of the options form. Main, the aux buses and the mute groups always get entities. Turning a channel type off removes its entities from Home Assistant; the rest keep their entity IDs. Turning it back on brings them back with the same IDs.
 
 ## Remove the integration
 

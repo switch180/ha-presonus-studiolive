@@ -9,6 +9,18 @@ DEFAULT_PORT: Final = 53000
 
 CONF_VOLUME_STEP: Final = "volume_step_db"
 CONF_SEND_ENTITIES: Final = "send_entities"
+# Signal and clip binary sensors per output bus (off by default), from the meters.
+CONF_SIGNAL_SENSORS: Final = "signal_sensors"
+CONF_SIGNAL_DBFS: Final = "signal_threshold_dbfs"
+CONF_SIGNAL_ON_DELAY: Final = "signal_on_delay"
+CONF_SIGNAL_OFF_HOLD: Final = "signal_off_hold"
+CONF_CLIP_DBFS: Final = "clip_threshold_dbfs"
+CONF_CLIP_HOLD: Final = "clip_hold"
+DEFAULT_SIGNAL_DBFS: Final = -50.0
+DEFAULT_SIGNAL_ON_DELAY: Final = 2
+DEFAULT_SIGNAL_OFF_HOLD: Final = 60
+DEFAULT_CLIP_DBFS: Final = -0.5
+DEFAULT_CLIP_HOLD: Final = 30
 # Entity selection: Main, the aux buses and mute groups are always created.
 CONF_INPUTS: Final = "include_inputs"
 CONF_FX: Final = "include_fx"

@@ -125,8 +125,15 @@ async def test_options_flow(hass: HomeAssistant, entry) -> None:  # type: ignore
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_VOLUME_STEP: 2.0, CONF_SEND_ENTITIES: False, CONF_INPUTS: True}
+        result["flow_id"],
+        {
+            CONF_VOLUME_STEP: 2.0,
+            "channels": {CONF_SEND_ENTITIES: False, CONF_INPUTS: True},
+            "meters": {},
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert entry.options[CONF_VOLUME_STEP] == 2.0
+    assert entry.options[CONF_INPUTS] is True  # stored flat
+    assert "channels" not in entry.options

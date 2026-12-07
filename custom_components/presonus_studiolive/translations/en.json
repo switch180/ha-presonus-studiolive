@@ -42,18 +42,43 @@
         "data": {
           "volume_step_db": "Volume up/down step (dB)",
           "max_level_db": "Max level at 100% (dB)",
-          "power_is_mute": "Turning a bus off mutes it",
-          "include_inputs": "Input channels (inputs, returns, talkback)",
-          "include_fx": "FX buses and FX returns",
-          "include_subgroups": "Subgroups",
-          "include_dcas": "DCA groups",
-          "send_entities": "Per-input sends to each aux mix (needs input channels; many entities, disabled by default)"
+          "power_is_mute": "Turning a bus off mutes it"
         },
         "data_description": {
           "max_level_db": "Fader level a media player volume of 100% stands for. 0 dB (unity) is the safe default; +10 dB is the top of the fader. The mixer card and the dB faders are not limited.",
           "power_is_mute": "Bus media players can be turned on and off: off mutes the bus (both sides of a linked pair), on unmutes it. They show as off while muted and playing otherwise, so voice commands like \"turn off the monitors\" or \"turn it down\" work."
         },
-        "description": "Main, the aux buses and the mute groups always get entities. Turn on more channel types below. Turning one off removes its entities."
+        "description": "Volume behaviour of the bus media players, which channels get entities, and optional signal/clip sensors.",
+        "sections": {
+          "channels": {
+            "name": "Channels",
+            "description": "Main, the aux buses and the mute groups always get entities. Turning a type off removes its entities.",
+            "data": {
+              "include_inputs": "Input channels (inputs, returns, talkback)",
+              "include_fx": "FX buses and FX returns",
+              "include_subgroups": "Subgroups",
+              "include_dcas": "DCA groups",
+              "send_entities": "Per-input sends to each aux mix (needs input channels; many entities, disabled by default)"
+            }
+          },
+          "meters": {
+            "name": "Signal and clip sensors",
+            "description": "Binary sensors per output bus, from the live meters.",
+            "data": {
+              "signal_sensors": "Signal and clip sensors for each output bus",
+              "signal_threshold_dbfs": "Signal threshold (dBFS)",
+              "signal_on_delay": "Signal on after (s)",
+              "signal_off_hold": "Signal off after silence of (s)",
+              "clip_threshold_dbfs": "Clip threshold (dBFS)",
+              "clip_hold": "Clip stays on for (s)"
+            },
+            "data_description": {
+              "signal_sensors": "A Signal sensor (on while audio is present) and a Clip sensor (on for a while after a peak near full scale) per bus, from the live meters. They change state rarely, so they are fine to keep in history.",
+              "signal_threshold_dbfs": "Audio at or above this peak level counts as signal.",
+              "signal_off_hold": "Signal turns off only after this long below the threshold."
+            }
+          }
+        }
       }
     }
   },

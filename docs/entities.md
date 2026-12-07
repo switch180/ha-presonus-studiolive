@@ -23,6 +23,7 @@ By default you get Main, the aux buses, the mute groups and the console-wide ent
 | `select` Project / Scene | console | Recalls a project, or a scene in the current project |
 | `sensor` Loaded project / scene | console | |
 | `binary_sensor` Connection | console | Diagnostic |
+| `binary_sensor` … Signal / Clip | each output bus | Only with the **Signal and clip sensors** option; see below |
 | `sensor` … meter | Main L and R, each aux bus, each input | Peak level of the last second in dB (0 = full scale). Diagnostic, disabled by default; see below. A channel the console doesn't meter stays unknown. |
 
 ## Meters and the recorder
@@ -47,6 +48,17 @@ recorder:
       - number.studiolive_24r_*
       - media_player.studiolive_24r_*
 ```
+
+## Signal and clip sensors
+
+Turn on **Signal and clip sensors** in the options (section *Signal and clip sensors*) to get two binary sensors on each output bus device:
+
+- **Signal** (device class *sound*): on once the bus's peak level has stayed at or above the threshold (−50 dBFS by default) for the on delay (2 s), off after the off hold (60 s) without audio.
+- **Clip** (device class *problem*): on when the bus peaks at or above the clip threshold (−0.5 dBFS), and stays on for the clip hold (30 s) after the last clip.
+
+They're computed from the live meters once a second inside Home Assistant and only change state on those edges, so they are fine to keep in history. A linked pair uses the louder side.
+
+A blueprint mutes a bus (or turns off an amplifier plug) after silence: [import it](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fswitch180%2Fha-presonus-studiolive%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fpresonus_studiolive%2Fmute_after_silence.yaml).
 
 ## Action: `presonus_studiolive.fade`
 

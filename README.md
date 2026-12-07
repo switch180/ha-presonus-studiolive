@@ -14,6 +14,7 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 - **Choose what you get:** Main, the aux buses and mute groups by default; inputs, FX, subgroups, DCAs and sends are checkboxes in the options.
 - **Fader volume in dB** (number) for every input, return, bus and DCA. **Mute** (switch) for every channel and bus. **Solo** for inputs, returns, aux buses, subgroups and DCAs (disabled by default), plus a **Solo active** sensor.
 - **Mute groups 1-8** (switches), named as on the console.
+- **Signal and clip sensors** per bus (an option): "audio present" and "clipped" binary sensors for automations, plus a blueprint that mutes a bus or switches off an amp after silence.
 - **Preamp gain** for analog inputs (disabled by default; unavailable when the input source is digital).
 - **Per-input send levels and send on/off** to each aux mix (an option, off by default).
 - **Project and scene recall** (select), plus loaded project and scene sensors and a connection sensor.

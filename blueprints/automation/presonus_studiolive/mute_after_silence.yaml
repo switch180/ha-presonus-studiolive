@@ -1,0 +1,39 @@
+blueprint:
+  name: StudioLive - mute a bus after silence
+  description: >-
+    Mutes (turns off) a StudioLive bus, or turns off another device such as an amplifier
+    plug, once the bus's Signal sensor has shown no audio for a while. Needs the integration's
+    "Signal and clip sensors" option.
+  domain: automation
+  source_url: https://github.com/switch180/ha-presonus-studiolive/blob/main/blueprints/automation/presonus_studiolive/mute_after_silence.yaml
+  input:
+    signal:
+      name: Signal sensor
+      selector:
+        entity:
+          filter:
+            - integration: presonus_studiolive
+              domain: binary_sensor
+              device_class: sound
+    silence:
+      name: Silence for
+      default:
+        minutes: 30
+      selector:
+        duration:
+    target:
+      name: Turn off
+      description: The bus media player (off = muted) and/or a switch, e.g. the amplifier's plug.
+      selector:
+        target:
+          entity:
+            - domain: [media_player, switch]
+mode: single
+triggers:
+  - trigger: state
+    entity_id: !input signal
+    to: "off"
+    for: !input silence
+actions:
+  - action: homeassistant.turn_off
+    target: !input target

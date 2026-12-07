@@ -15,6 +15,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
@@ -22,17 +23,28 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    CONF_CLIP_DBFS,
+    CONF_CLIP_HOLD,
     CONF_DCAS,
     CONF_FX,
     CONF_INPUTS,
     CONF_MAX_DB,
     CONF_POWER_MUTE,
     CONF_SEND_ENTITIES,
+    CONF_SIGNAL_DBFS,
+    CONF_SIGNAL_OFF_HOLD,
+    CONF_SIGNAL_ON_DELAY,
+    CONF_SIGNAL_SENSORS,
     CONF_SUBGROUPS,
     CONF_VOLUME_STEP,
+    DEFAULT_CLIP_DBFS,
+    DEFAULT_CLIP_HOLD,
     DEFAULT_MAX_DB,
     DEFAULT_PORT,
     DEFAULT_POWER_MUTE,
+    DEFAULT_SIGNAL_DBFS,
+    DEFAULT_SIGNAL_OFF_HOLD,
+    DEFAULT_SIGNAL_ON_DELAY,
     DEFAULT_VOLUME_STEP,
     DOMAIN,
     MAX_DB,
@@ -60,6 +72,21 @@ def _schema(host: str = "", port: int = DEFAULT_PORT) -> vol.Schema:
             vol.Required(CONF_HOST, default=host): str,
             vol.Optional(CONF_PORT, default=port): vol.All(int, vol.Range(min=1, max=65535)),
         }
+    )
+
+
+def _number(low: float, high: float, step: float, unit: str) -> vol.All:
+    return vol.All(
+        NumberSelector(
+            NumberSelectorConfig(
+                min=low,
+                max=high,
+                step=step,
+                unit_of_measurement=unit,
+                mode=NumberSelectorMode.BOX,
+            )
+        ),
+        vol.Coerce(float),
     )
 
 
@@ -113,13 +140,49 @@ class StudioLiveConfigFlow(ConfigFlow, domain=DOMAIN):
         return StudioLiveOptionsFlow()
 
 
+SECTION_CHANNELS = "channels"
+SECTION_METERS = "meters"
+CHANNEL_KEYS = (CONF_INPUTS, CONF_FX, CONF_SUBGROUPS, CONF_DCAS, CONF_SEND_ENTITIES)
+
+
 class StudioLiveOptionsFlow(OptionsFlow):
-    """Options: volume step, max level at 100%, and which channels get entities."""
+    """Options: volume behaviour, which channels get entities, signal/clip sensors."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            # sections are only for the form; options stay flat
+            flat = dict(user_input)
+            for section_key in (SECTION_CHANNELS, SECTION_METERS):
+                flat.update(flat.pop(section_key, {}))
+            return self.async_create_entry(data={**self.config_entry.options, **flat})
         opts = self.config_entry.options
+        channels = vol.Schema(
+            {vol.Optional(key, default=opts.get(key, False)): bool for key in CHANNEL_KEYS}
+        )
+        meters = vol.Schema(
+            {
+                vol.Optional(
+                    CONF_SIGNAL_SENSORS, default=opts.get(CONF_SIGNAL_SENSORS, False)
+                ): bool,
+                vol.Optional(
+                    CONF_SIGNAL_DBFS, default=opts.get(CONF_SIGNAL_DBFS, DEFAULT_SIGNAL_DBFS)
+                ): _number(-90, 0, 1, "dBFS"),
+                vol.Optional(
+                    CONF_SIGNAL_ON_DELAY,
+                    default=opts.get(CONF_SIGNAL_ON_DELAY, DEFAULT_SIGNAL_ON_DELAY),
+                ): _number(1, 60, 1, "s"),
+                vol.Optional(
+                    CONF_SIGNAL_OFF_HOLD,
+                    default=opts.get(CONF_SIGNAL_OFF_HOLD, DEFAULT_SIGNAL_OFF_HOLD),
+                ): _number(5, 3600, 5, "s"),
+                vol.Optional(
+                    CONF_CLIP_DBFS, default=opts.get(CONF_CLIP_DBFS, DEFAULT_CLIP_DBFS)
+                ): _number(-20, 0, 0.5, "dBFS"),
+                vol.Optional(
+                    CONF_CLIP_HOLD, default=opts.get(CONF_CLIP_HOLD, DEFAULT_CLIP_HOLD)
+                ): _number(5, 600, 5, "s"),
+            }
+        )
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
@@ -130,28 +193,12 @@ class StudioLiveOptionsFlow(OptionsFlow):
                     ): vol.All(vol.Coerce(float), vol.Range(min=0.5, max=10)),
                     vol.Optional(
                         CONF_MAX_DB, default=opts.get(CONF_MAX_DB, DEFAULT_MAX_DB)
-                    ): vol.All(
-                        NumberSelector(
-                            NumberSelectorConfig(
-                                min=MIN_MAX_DB,
-                                max=MAX_DB,
-                                step=0.5,
-                                unit_of_measurement="dB",
-                                mode=NumberSelectorMode.BOX,
-                            )
-                        ),
-                        vol.Coerce(float),
-                    ),
+                    ): _number(MIN_MAX_DB, MAX_DB, 0.5, "dB"),
                     vol.Optional(
                         CONF_POWER_MUTE, default=opts.get(CONF_POWER_MUTE, DEFAULT_POWER_MUTE)
                     ): bool,
-                    **{
-                        vol.Optional(key, default=opts.get(key, False)): bool
-                        for key in (CONF_INPUTS, CONF_FX, CONF_SUBGROUPS, CONF_DCAS)
-                    },
-                    vol.Optional(
-                        CONF_SEND_ENTITIES, default=opts.get(CONF_SEND_ENTITIES, False)
-                    ): bool,
+                    vol.Required(SECTION_CHANNELS): section(channels, {"collapsed": False}),
+                    vol.Required(SECTION_METERS): section(meters, {"collapsed": True}),
                 }
             ),
         )
