@@ -51,8 +51,10 @@ _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
+    Platform.EVENT,
     Platform.MEDIA_PLAYER,
     Platform.NUMBER,
+    Platform.SCENE,
     Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
@@ -153,8 +155,45 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
         hub.stop()
         await client.close()
         raise
+    _async_reload_on_layout_change(hass, entry, hub)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+LAYOUT_SETTLE_SECONDS = 2.0
+
+
+@callback
+def _async_reload_on_layout_change(
+    hass: HomeAssistant, entry: StudioLiveConfigEntry, hub: StudioLiveHub
+) -> None:
+    """Reload the entry when a stereo link or the channel layout changes on the console."""
+    layout = hub.layout_signature()
+    pending: list[CALLBACK_TYPE] = []
+
+    @callback
+    def _check(_now: Any = None) -> None:
+        pending.clear()
+        if hub.client.connected and hub.layout_signature() != layout:
+            _LOGGER.info("The console's channel layout changed; reloading %s", entry.title)
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    @callback
+    def _changed() -> None:
+        # links arrive one side at a time; wait for the console to settle
+        while pending:
+            pending.pop()()
+        pending.append(async_call_later(hass, LAYOUT_SETTLE_SECONDS, _check))
+
+    entry.async_on_unload(hub.listen(hub.layout_paths(), _changed))
+    entry.async_on_unload(hub.listen(None, _changed))
+
+    @callback
+    def _cancel() -> None:
+        while pending:
+            pending.pop()()
+
+    entry.async_on_unload(_cancel)
 
 
 def _issue_id(entry: StudioLiveConfigEntry) -> str:

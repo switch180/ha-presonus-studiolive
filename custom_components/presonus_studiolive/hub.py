@@ -336,6 +336,26 @@ class StudioLiveHub:
             configuration_url="https://www.presonus.com/",
         )
 
+    def layout_signature(self) -> tuple[object, ...]:
+        """Channel counts and stereo links: a change means entities must be rebuilt."""
+        counts = tuple((kind, self.client.channel_count(kind)) for kind in CHANNEL_KINDS)
+        links = tuple(
+            f"{kind}/ch{n}"
+            for kind, count in counts
+            if kind in ("aux", "fxbus", "sub", "line")
+            for n in range(1, min(count, MAX_CHANNELS.get(kind, 0)) + 1)
+            if self.client.is_linked(f"{kind}/ch{n}")
+        )
+        return counts, links
+
+    def layout_paths(self) -> list[str]:
+        """State paths whose change can alter :meth:`layout_signature`."""
+        return [
+            f"{kind}/ch{n}/link"
+            for kind in ("aux", "fxbus", "sub", "line")
+            for n in range(1, min(self.client.channel_count(kind), MAX_CHANNELS.get(kind, 0)) + 1)
+        ]
+
     def bus_of(self, channel: Channel) -> Channel | None:
         """The output bus (odd side of a linked pair) that ``channel`` belongs to, if any."""
         if channel.kind not in BUS_KINDS:
