@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -33,12 +32,14 @@ async def async_setup_entry(
         PathSensor(hub, "loaded_project", "Loaded project", "presets/loaded_project_name"),
         PathSensor(hub, "loaded_scene", "Loaded scene", "presets/loaded_scene_name"),
         OfflineSince(hub, "offline_since", []),
-        ConnectionState(hub, "connection_state", []),
         Firmware(hub, "firmware", []),
         RoundTrip(hub, "round_trip", []),
-        MonitorLevel(hub, "monitor_level", ["mastersection/mon_level"]),
-        Recorder(hub, "recorder", RECORDER_PATHS),
     ]
+    # read-only console values, only where the console reports them
+    if hub.client.get(MONITOR_PATH) is not None:
+        entities.append(MonitorLevel(hub, "monitor_level", [MONITOR_PATH]))
+    if hub.client.get(RECORDER_STATUS) is not None:
+        entities.append(Recorder(hub, "recorder", RECORDER_PATHS))
     entities += [Pan(hub, ch) for ch in hub.all_channels() if ch.kind in INPUT_KINDS]
     if hub.sends:
         pairs = [
@@ -130,33 +131,19 @@ class MeterSensor(ChannelEntity, SensorEntity):
             self.async_write_ha_state()
 
 
+MONITOR_PATH = "mastersection/mon_level"
+RECORDER_STATUS = "sdrecorder/status"
+# Status, record and the warnings only: the record/remaining times change every second
+# while recording and are read when one of these changes, so the state isn't rewritten
+# once a second.
 RECORDER_PATHS = [
-    "sdrecorder/status",
+    RECORDER_STATUS,
     "sdrecorder/transport/record",
-    "sdrecorder/transport/currentRecordTime",
-    "sdrecorder/transport/remainingTime",
+    "sdrecorder/transport/diskSpaceWarning",
+    "sdrecorder/transport/fileSizeWarning",
+    "sdrecorder/transport/performanceWarning",
+    "sdrecorder/transport/record_error",
 ]
-
-
-class ConnectionState(StudioLiveEntity, SensorEntity):
-    """connected / connecting / disconnected / closed. Always available."""
-
-    _attr_device_class = SensorDeviceClass.ENUM
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_translation_key = "connection_state"
-    _legacy_name = "Connection state"
-
-    def __init__(self, hub: StudioLiveHub, key: str, paths: list[str]) -> None:
-        super().__init__(hub, key, paths)
-        self._attr_options = ["connected", "connecting", "disconnected", "closed"]
-
-    @property
-    def available(self) -> bool:
-        return True
-
-    @property
-    def native_value(self) -> str:
-        return self.hub.client.connection_state
 
 
 class Firmware(StudioLiveEntity, SensorEntity):
@@ -184,23 +171,38 @@ class RoundTrip(StudioLiveEntity, SensorEntity):
     _attr_translation_key = "round_trip"
     _legacy_name = "Round trip"
 
+    _rtt_ms: float | None = None
+
     @property
     def native_value(self) -> float | None:
-        rtt = self.hub.client.last_rtt
-        return None if rtt is None else round(rtt * 1000, 1)
+        return self._rtt_ms
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self.async_on_remove(
-            async_track_time_interval(self.hass, self._ping, PING_INTERVAL, name="StudioLive ping")
+            async_track_time_interval(
+                self.hass, self._schedule_ping, PING_INTERVAL, name="StudioLive ping"
+            )
         )
-        self.hass.async_create_background_task(self._ping(), "StudioLive ping")
+        self._schedule_ping()
 
-    async def _ping(self, _now: Any = None) -> None:
+    @callback
+    def _schedule_ping(self, _now: Any = None) -> None:
+        assert self.platform.config_entry is not None
+        self.platform.config_entry.async_create_background_task(
+            self.hass, self._ping(), "StudioLive ping"
+        )
+
+    async def _ping(self) -> None:
+        """Measure once; unknown after a failed ping, not the last good value."""
         if not self.hub.client.connected:
             return
-        with contextlib.suppress(StudioLiveError, TimeoutError, OSError):
-            await self.hub.client.ping()
+        try:
+            rtt = await self.hub.client.ping()
+        except StudioLiveError, TimeoutError, OSError:
+            self._rtt_ms = None
+        else:
+            self._rtt_ms = round(rtt * 1000, 1)
         self.async_write_ha_state()
 
 
@@ -209,6 +211,7 @@ class MonitorLevel(StudioLiveEntity, SensorEntity):
 
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
     _attr_translation_key = "monitor_level"
     _legacy_name = "Monitor level"
 

@@ -1,0 +1,258 @@
+{
+ "TEST0001_aux_1_bus": [
+  "media_player.test_mixer_aux_1",
+  true
+ ],
+ "TEST0001_aux_1_meter": [
+  "sensor.test_mixer_aux_1_meter",
+  false
+ ],
+ "TEST0001_aux_1_mute": [
+  "switch.test_mixer_aux_1_mute",
+  true
+ ],
+ "TEST0001_aux_1_solo": [
+  "switch.test_mixer_aux_1_solo",
+  false
+ ],
+ "TEST0001_aux_1_volume": [
+  "number.test_mixer_aux_1_volume",
+  true
+ ],
+ "TEST0001_aux_2_bus": [
+  "media_player.test_mixer_aux_2",
+  true
+ ],
+ "TEST0001_aux_2_meter": [
+  "sensor.test_mixer_aux_2_meter",
+  false
+ ],
+ "TEST0001_aux_2_mute": [
+  "switch.test_mixer_aux_2_mute",
+  true
+ ],
+ "TEST0001_aux_2_solo": [
+  "switch.test_mixer_aux_2_solo",
+  false
+ ],
+ "TEST0001_aux_2_volume": [
+  "number.test_mixer_aux_2_volume",
+  true
+ ],
+ "TEST0001_aux_3_bus": [
+  "media_player.test_mixer_aux_3",
+  true
+ ],
+ "TEST0001_aux_3_meter": [
+  "sensor.test_mixer_aux_3_meter",
+  false
+ ],
+ "TEST0001_aux_3_mute": [
+  "switch.test_mixer_aux_3_mute",
+  true
+ ],
+ "TEST0001_aux_3_solo": [
+  "switch.test_mixer_aux_3_solo",
+  false
+ ],
+ "TEST0001_aux_3_volume": [
+  "number.test_mixer_aux_3_volume",
+  true
+ ],
+ "TEST0001_aux_4_bus": [
+  "media_player.test_mixer_aux_4",
+  true
+ ],
+ "TEST0001_aux_4_meter": [
+  "sensor.test_mixer_aux_4_meter",
+  false
+ ],
+ "TEST0001_aux_4_mute": [
+  "switch.test_mixer_aux_4_mute",
+  true
+ ],
+ "TEST0001_aux_4_solo": [
+  "switch.test_mixer_aux_4_solo",
+  false
+ ],
+ "TEST0001_aux_4_volume": [
+  "number.test_mixer_aux_4_volume",
+  true
+ ],
+ "TEST0001_aux_5_bus": [
+  "media_player.test_mixer_aux_5_6_monitors",
+  true
+ ],
+ "TEST0001_aux_5_meter": [
+  "sensor.test_mixer_aux_5_monitors_meter",
+  false
+ ],
+ "TEST0001_aux_5_mute": [
+  "switch.test_mixer_aux_5_monitors_mute",
+  true
+ ],
+ "TEST0001_aux_5_solo": [
+  "switch.test_mixer_aux_5_monitors_solo",
+  false
+ ],
+ "TEST0001_aux_5_volume": [
+  "number.test_mixer_aux_5_monitors_volume",
+  true
+ ],
+ "TEST0001_aux_6_meter": [
+  "sensor.test_mixer_aux_6_monitors_meter",
+  false
+ ],
+ "TEST0001_aux_6_mute": [
+  "switch.test_mixer_aux_6_monitors_mute",
+  true
+ ],
+ "TEST0001_aux_6_solo": [
+  "switch.test_mixer_aux_6_monitors_solo",
+  false
+ ],
+ "TEST0001_aux_6_volume": [
+  "number.test_mixer_aux_6_monitors_volume",
+  true
+ ],
+ "TEST0001_aux_7_bus": [
+  "media_player.test_mixer_aux_7_sub",
+  true
+ ],
+ "TEST0001_aux_7_meter": [
+  "sensor.test_mixer_aux_7_sub_meter",
+  false
+ ],
+ "TEST0001_aux_7_mute": [
+  "switch.test_mixer_aux_7_sub_mute",
+  true
+ ],
+ "TEST0001_aux_7_solo": [
+  "switch.test_mixer_aux_7_sub_solo",
+  false
+ ],
+ "TEST0001_aux_7_volume": [
+  "number.test_mixer_aux_7_sub_volume",
+  true
+ ],
+ "TEST0001_aux_8_bus": [
+  "media_player.test_mixer_aux_8",
+  true
+ ],
+ "TEST0001_aux_8_meter": [
+  "sensor.test_mixer_aux_8_meter",
+  false
+ ],
+ "TEST0001_aux_8_mute": [
+  "switch.test_mixer_aux_8_mute",
+  true
+ ],
+ "TEST0001_aux_8_solo": [
+  "switch.test_mixer_aux_8_solo",
+  false
+ ],
+ "TEST0001_aux_8_volume": [
+  "number.test_mixer_aux_8_volume",
+  true
+ ],
+ "TEST0001_connected": [
+  "binary_sensor.test_mixer_connection",
+  true
+ ],
+ "TEST0001_firmware": [
+  "sensor.test_mixer_firmware",
+  true
+ ],
+ "TEST0001_loaded_project": [
+  "sensor.test_mixer_loaded_project",
+  true
+ ],
+ "TEST0001_loaded_scene": [
+  "sensor.test_mixer_loaded_scene",
+  true
+ ],
+ "TEST0001_main_1_bus": [
+  "media_player.test_mixer_main",
+  true
+ ],
+ "TEST0001_main_1_meter_l": [
+  "sensor.test_mixer_main_meter_l",
+  false
+ ],
+ "TEST0001_main_1_meter_r": [
+  "sensor.test_mixer_main_meter_r",
+  false
+ ],
+ "TEST0001_main_1_mute": [
+  "switch.test_mixer_main_mute",
+  true
+ ],
+ "TEST0001_main_1_volume": [
+  "number.test_mixer_main_volume",
+  true
+ ],
+ "TEST0001_monitor_level": [
+  "sensor.test_mixer_monitor_level",
+  false
+ ],
+ "TEST0001_mutegroup_1": [
+  "switch.test_mixer_mute_group_1",
+  true
+ ],
+ "TEST0001_mutegroup_2": [
+  "switch.test_mixer_mute_group_2",
+  true
+ ],
+ "TEST0001_mutegroup_3": [
+  "switch.test_mixer_mute_group_3",
+  true
+ ],
+ "TEST0001_mutegroup_4": [
+  "switch.test_mixer_mute_group_4",
+  true
+ ],
+ "TEST0001_mutegroup_5": [
+  "switch.test_mixer_mute_group_5",
+  true
+ ],
+ "TEST0001_mutegroup_6": [
+  "switch.test_mixer_mute_group_6",
+  true
+ ],
+ "TEST0001_mutegroup_7": [
+  "switch.test_mixer_mute_group_7",
+  true
+ ],
+ "TEST0001_mutegroup_8": [
+  "switch.test_mixer_mute_group_8",
+  true
+ ],
+ "TEST0001_offline_since": [
+  "sensor.test_mixer_offline_since",
+  true
+ ],
+ "TEST0001_project": [
+  "select.test_mixer_project",
+  true
+ ],
+ "TEST0001_recorder": [
+  "sensor.test_mixer_sd_recorder",
+  true
+ ],
+ "TEST0001_round_trip": [
+  "sensor.test_mixer_round_trip",
+  false
+ ],
+ "TEST0001_scene": [
+  "select.test_mixer_scene",
+  true
+ ],
+ "TEST0001_solo_active": [
+  "binary_sensor.test_mixer_solo_active",
+  true
+ ],
+ "TEST0001_talkback": [
+  "binary_sensor.test_mixer_talkback",
+  true
+ ]
+}

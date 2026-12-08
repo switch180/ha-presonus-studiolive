@@ -8,10 +8,11 @@ from aiostudiolive import db_to_position, position_to_db
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
-from .const import INPUT_KINDS, MAX_DB, MIN_DB
+from .const import DOMAIN, INPUT_KINDS, MAX_DB, MIN_DB
 from .entity import ChannelEntity, guarded, handle_errors, pin_entity_ids, wait_for_fade
 from .hub import Channel, StudioLiveHub
 
@@ -54,6 +55,9 @@ class FaderVolume(ChannelEntity, NumberEntity):
 
     def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
         super().__init__(hub, channel, "volume", [f"{channel.path}/volume"])
+        # DCAs: only the ones named on the console are enabled by default
+        if channel.kind == "filtergroup":
+            self._attr_entity_registry_enabled_default = hub.custom_name(channel) is not None
 
     @property
     def native_value(self) -> float | None:
@@ -179,6 +183,10 @@ class HighPass(ChannelEntity, NumberEntity):
 
     @handle_errors
     async def async_set_native_value(self, value: float) -> None:
-        hz = None if value < 1 else max(24.0, value)  # below the filter's range: off
-        await self.hub.client.set_high_pass_hz(self.channel.path, hz)
+        if not math.isfinite(value):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="invalid_number"
+            )
+        # below 1 Hz switches the filter off; the library clamps the rest to its range
+        await self.hub.client.set_high_pass_hz(self.channel.path, None if value < 1 else value)
         self.async_write_ha_state()

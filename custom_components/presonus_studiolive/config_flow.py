@@ -79,8 +79,8 @@ async def _probe(host: str, port: int) -> tuple[str, str]:
         await client.close()
 
 
-# channel types offered at setup, as in the options' Channels section
-SETUP_KEYS = (CONF_INPUTS, CONF_FX, CONF_SUBGROUPS, CONF_DCAS, CONF_SEND_ENTITIES)
+# channel types offered at setup and in the options' Channels section
+CHANNEL_KEYS = (CONF_INPUTS, CONF_FX, CONF_SUBGROUPS, CONF_DCAS, CONF_SEND_ENTITIES)
 
 CONF_DEVICE = "device"
 MANUAL = "manual"
@@ -148,7 +148,7 @@ class StudioLiveConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="entities",
             data_schema=vol.Schema(
                 {
-                    **{vol.Optional(key, default=False): bool for key in SETUP_KEYS},
+                    **{vol.Optional(key, default=False): bool for key in CHANNEL_KEYS},
                     vol.Optional(CONF_SIGNAL_SENSORS, default=False): bool,
                 }
             ),
@@ -274,7 +274,6 @@ class StudioLiveConfigFlow(ConfigFlow, domain=DOMAIN):
 
 SECTION_CHANNELS = "channels"
 SECTION_METERS = "meters"
-CHANNEL_KEYS = (CONF_INPUTS, CONF_FX, CONF_SUBGROUPS, CONF_DCAS, CONF_SEND_ENTITIES)
 
 
 class StudioLiveOptionsFlow(OptionsFlow):
