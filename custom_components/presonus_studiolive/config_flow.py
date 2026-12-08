@@ -38,6 +38,7 @@ from .const import (
     CONF_MAX_DB,
     CONF_OUTAGE_REPAIR,
     CONF_POWER_MUTE,
+    CONF_SCENE_ENTITIES,
     CONF_SEND_ENTITIES,
     CONF_SIGNAL_DBFS,
     CONF_SIGNAL_OFF_HOLD,
@@ -50,6 +51,7 @@ from .const import (
     DEFAULT_MAX_DB,
     DEFAULT_PORT,
     DEFAULT_POWER_MUTE,
+    DEFAULT_SCENE_ENTITIES,
     DEFAULT_SIGNAL_DBFS,
     DEFAULT_SIGNAL_OFF_HOLD,
     DEFAULT_SIGNAL_ON_DELAY,
@@ -349,6 +351,10 @@ class StudioLiveOptionsFlow(OptionsFlow):
                     ): bool,
                     vol.Optional(
                         CONF_OUTAGE_REPAIR, default=opts.get(CONF_OUTAGE_REPAIR, False)
+                    ): bool,
+                    vol.Optional(
+                        CONF_SCENE_ENTITIES,
+                        default=opts.get(CONF_SCENE_ENTITIES, DEFAULT_SCENE_ENTITIES),
                     ): bool,
                     vol.Required(SECTION_CHANNELS): section(channels, {"collapsed": False}),
                     vol.Required(SECTION_METERS): section(meters, {"collapsed": True}),

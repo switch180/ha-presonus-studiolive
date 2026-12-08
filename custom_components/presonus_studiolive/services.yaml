@@ -26,3 +26,17 @@ fade:
       default: false
       selector:
         boolean:
+recall_scene:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: presonus_studiolive
+    project:
+      example: Sunday service
+      selector:
+        text:
+    scene:
+      example: Band
+      selector:
+        text:

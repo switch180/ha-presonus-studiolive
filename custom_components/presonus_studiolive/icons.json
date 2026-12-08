@@ -111,11 +111,19 @@
       "route": {
         "default": "mdi:call-split"
       }
+    },
+    "event": {
+      "recall": {
+        "default": "mdi:playlist-play"
+      }
     }
   },
   "services": {
     "fade": {
       "service": "mdi:tune-vertical"
+    },
+    "recall_scene": {
+      "service": "mdi:playlist-play"
     }
   }
 }

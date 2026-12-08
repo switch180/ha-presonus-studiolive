@@ -31,6 +31,9 @@ YAML_SETTINGS: Final[HassKey[dict[str, Any]]] = HassKey(f"{DOMAIN}_yaml")
 # Option (off by default): a Repairs issue when the console has been offline this long.
 CONF_OUTAGE_REPAIR: Final = "outage_repair"
 OUTAGE_REPAIR_AFTER_MINUTES: Final = 15
+# Scene entities for the loaded project's scenes (on by default).
+CONF_SCENE_ENTITIES: Final = "scene_entities"
+DEFAULT_SCENE_ENTITIES: Final = True
 # Entity selection: Main, the aux buses and mute groups are always created.
 CONF_INPUTS: Final = "include_inputs"
 CONF_FX: Final = "include_fx"

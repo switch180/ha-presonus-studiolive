@@ -69,12 +69,14 @@
           "volume_step_db": "Volume up/down step (dB)",
           "max_level_db": "Max level at 100% (dB)",
           "power_is_mute": "Turning a bus off mutes it",
-          "outage_repair": "Report a long outage in Repairs"
+          "outage_repair": "Report a long outage in Repairs",
+          "scene_entities": "Create scene entities"
         },
         "data_description": {
           "max_level_db": "Fader level a media player volume of 100% stands for. 0 dB (unity) is the safe default; +10 dB is the top of the fader. The mixer card and the dB faders are not limited.",
           "power_is_mute": "Bus media players can be turned on and off: off mutes the bus (both sides of a linked pair), on unmutes it (and brings a fader at −∞ back up). They show as off while muted or at −∞; when on, playing while the signal detector hears audio and idle while it doesn't (always playing if signal sensing is off). Voice commands like \"turn off the monitors\" work.",
-          "outage_repair": "Adds an issue under Settings → Repairs when the console has been unreachable for 15 minutes, and removes it when it's back. No notifications."
+          "outage_repair": "Adds an issue under Settings → Repairs when the console has been unreachable for 15 minutes, and removes it when it's back. No notifications.",
+          "scene_entities": "A scene entity for each scene of the project loaded on the console. Activating one recalls it; they follow project changes and work with Assist (\"activate scene …\")."
         },
         "description": "Volume behaviour of the bus media players, which channels get entities, and optional signal/clip sensors.",
         "sections": {
@@ -128,6 +130,24 @@
           "description": "Wait for the fade to finish before the action completes. Off by default, so automations continue at once."
         }
       }
+    },
+    "recall_scene": {
+      "name": "Recall scene",
+      "description": "Recall a project and/or a scene on the console by name. With only a scene, it is taken from the project loaded now; with only a project, the project is recalled.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Console",
+          "description": "Only needed with more than one console."
+        },
+        "project": {
+          "name": "Project",
+          "description": "Project title or file name."
+        },
+        "scene": {
+          "name": "Scene",
+          "description": "Scene title or file name."
+        }
+      }
     }
   },
   "exceptions": {
@@ -151,6 +171,15 @@
     },
     "invalid_number": {
       "message": "Enter a number."
+    },
+    "choose_console": {
+      "message": "Choose the console (more than one is set up, or none is loaded)."
+    },
+    "unknown_project": {
+      "message": "There is no project called \"{project}\" on the console."
+    },
+    "unknown_scene": {
+      "message": "There is no scene called \"{scene}\" in the project."
     }
   },
   "selector": {
@@ -229,6 +258,19 @@
     "number": {
       "high_pass": {
         "name": "High-pass"
+      }
+    },
+    "event": {
+      "recall": {
+        "name": "Recall",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "project_recalled": "Project recalled",
+              "scene_recalled": "Scene recalled"
+            }
+          }
+        }
       }
     }
   }
