@@ -10,7 +10,7 @@
  *   type: custom:studiolive-mixer-card
  *   title: Monitors
  *   meters: true         # live level meters (default true)
- *   entities:            # media_player entities from the PreSonus StudioLive integration
+ *   entities:            # media_player entities from the A2 for StudioLive Series III integration
  *     - media_player.studiolive_24r_aux_5_6_monitors
  *     - media_player.studiolive_24r_aux_7_sub
  */
@@ -203,7 +203,7 @@ class StudioLiveMixerCard extends HTMLElement {
     fader.min = "0";
     fader.max = "1";
     fader.step = "0.001";
-    fader.setAttribute("aria-label", `${cfg.name || cfg.entity} volume`);
+    fader.setAttribute("aria-label", `${cfg.name || cfg.entity} fader`);
     wrap.append(scale, fader);
     const meters = document.createElement("div");
     meters.className = this._config.meters ? "meters" : "meters hidden";
@@ -462,7 +462,7 @@ if (!customElements.get("studiolive-mixer-card")) {
   window.customCards.push({
     type: "studiolive-mixer-card",
     name: "StudioLive Mixer",
-    description: "Faders, live meters and mutes for PreSonus StudioLive buses",
+    description: "Faders, live meters and mutes for StudioLive Series III buses",
     preview: true,
     documentationURL: "https://switch180.github.io/ha-presonus-studiolive/card/",
   });

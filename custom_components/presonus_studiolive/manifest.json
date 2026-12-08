@@ -1,6 +1,6 @@
 {
   "domain": "presonus_studiolive",
-  "name": "PreSonus StudioLive",
+  "name": "A2 for StudioLive Series III",
   "after_dependencies": [
     "frontend",
     "lovelace"

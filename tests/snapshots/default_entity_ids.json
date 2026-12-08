@@ -16,7 +16,7 @@
   false
  ],
  "TEST0001_aux_1_volume": [
-  "number.test_mixer_aux_1_volume",
+  "number.test_mixer_aux_1_fader",
   true
  ],
  "TEST0001_aux_2_bus": [
@@ -36,7 +36,7 @@
   false
  ],
  "TEST0001_aux_2_volume": [
-  "number.test_mixer_aux_2_volume",
+  "number.test_mixer_aux_2_fader",
   true
  ],
  "TEST0001_aux_3_bus": [
@@ -56,7 +56,7 @@
   false
  ],
  "TEST0001_aux_3_volume": [
-  "number.test_mixer_aux_3_volume",
+  "number.test_mixer_aux_3_fader",
   true
  ],
  "TEST0001_aux_4_bus": [
@@ -76,7 +76,7 @@
   false
  ],
  "TEST0001_aux_4_volume": [
-  "number.test_mixer_aux_4_volume",
+  "number.test_mixer_aux_4_fader",
   true
  ],
  "TEST0001_aux_5_bus": [
@@ -96,7 +96,7 @@
   false
  ],
  "TEST0001_aux_5_volume": [
-  "number.test_mixer_aux_5_monitors_volume",
+  "number.test_mixer_aux_5_monitors_fader",
   true
  ],
  "TEST0001_aux_6_meter": [
@@ -112,7 +112,7 @@
   false
  ],
  "TEST0001_aux_6_volume": [
-  "number.test_mixer_aux_6_monitors_volume",
+  "number.test_mixer_aux_6_monitors_fader",
   true
  ],
  "TEST0001_aux_7_bus": [
@@ -132,7 +132,7 @@
   false
  ],
  "TEST0001_aux_7_volume": [
-  "number.test_mixer_aux_7_sub_volume",
+  "number.test_mixer_aux_7_sub_fader",
   true
  ],
  "TEST0001_aux_8_bus": [
@@ -152,7 +152,7 @@
   false
  ],
  "TEST0001_aux_8_volume": [
-  "number.test_mixer_aux_8_volume",
+  "number.test_mixer_aux_8_fader",
   true
  ],
  "TEST0001_connected": [
@@ -188,7 +188,7 @@
   true
  ],
  "TEST0001_main_1_volume": [
-  "number.test_mixer_main_volume",
+  "number.test_mixer_main_fader",
   true
  ],
  "TEST0001_monitor_level": [

@@ -123,6 +123,7 @@ class StudioLiveConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow: discovered consoles, or an address typed in."""
 
     VERSION = 1
+    MINOR_VERSION = 2  # 1.2: fader entity IDs end in _fader instead of _volume
 
     def __init__(self) -> None:
         self._found: dict[str, DiscoveredDevice] = {}

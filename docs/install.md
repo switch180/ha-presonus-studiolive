@@ -9,7 +9,7 @@
 
 1. Open **Marketplace** (formerly HACS) → ⋮ → **Custom repositories**.
 2. Repository: `https://github.com/switch180/ha-presonus-studiolive`. Type: **Integration**.
-3. Find **PreSonus StudioLive**, choose **Download**, and restart Home Assistant.
+3. Find **A2 for StudioLive Series III**, choose **Download**, and restart Home Assistant.
 
 ## Add the console
 
@@ -17,11 +17,11 @@ Home Assistant finds StudioLive consoles on your network by itself, and a **Disc
 
 - Before any console is set up, Home Assistant notices a console by its network address (PreSonus's MAC prefix) when the console requests or renews its IP address, e.g. after it's switched on. That can take a while.
 - Once a console is set up, the integration also listens for the consoles' own announcements and offers new ones within 15 minutes.
-- You don't have to wait: **Add integration → PreSonus StudioLive** listens for a few seconds and lists the consoles it hears.
+- You don't have to wait: **Add integration → A2 for StudioLive Series III** listens for a few seconds and lists the consoles it hears.
 
 After the console is found, a last step asks **what to create**: input channels, FX buses and returns, subgroups, DCA groups, per-input sends, and signal/clip sensors. Main, the aux buses and the mute groups are always created. All of these can be changed later under **Configure**.
 
-You can also go to **Settings → Devices & services → Add integration → PreSonus StudioLive**. It lists the consoles it finds; pick yours, or choose **Enter an address manually** and type its IP address (leave the port at 53000).
+You can also go to **Settings → Devices & services → Add integration → A2 for StudioLive Series III**. It lists the consoles it finds; pick yours, or choose **Enter an address manually** and type its IP address (leave the port at 53000).
 
 The console's serial number identifies it. If the console gets a new IP address, Home Assistant follows it automatically the next time it hears the console (within 15 minutes); **Reconfigure** also changes the address. Removing the integration and adding the console again brings back the same device and entity IDs, so dashboards and automations keep working.
 
@@ -46,8 +46,8 @@ Channel types and the signal/clip settings are in collapsible sections of the op
 
 ## Remove the integration
 
-1. **Settings → Devices & services → PreSonus StudioLive** → ⋮ → **Delete**. This removes the console's device and entities; nothing on the console changes.
-2. To remove the files too: **Marketplace** → *PreSonus StudioLive* → ⋮ → **Remove**, then restart Home Assistant.
+1. **Settings → Devices & services → A2 for StudioLive Series III** → ⋮ → **Delete**. This removes the console's device and entities; nothing on the console changes.
+2. To remove the files too: **Marketplace** → *A2 for StudioLive Series III* → ⋮ → **Remove**, then restart Home Assistant.
 3. Remove any `studiolive-mixer-card` cards from your dashboards and the StudioLive lines from your `recorder:` excludes.
 
 ## Advanced YAML settings

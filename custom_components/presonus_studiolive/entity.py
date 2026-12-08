@@ -82,14 +82,15 @@ class StudioLiveEntity(Entity):
 
     @property
     def legacy_name(self) -> str:
-        """The name entity IDs are made from (as up to v0.3, when all were on the console)."""
+        """The name entity IDs are made from: as up to v0.3 (all on the console), but fader IDs end
+        in _fader since v0.7.1."""
         if self._legacy_name is not None:
             return self._legacy_name
         name = self.name
         return name if isinstance(name, str) else ""
 
     def pin_entity_id(self, domain: str) -> None:
-        """Suggest the same entity ID as earlier versions made: '<console> <legacy name>'.
+        """Suggest a stable entity ID, '<console> <legacy name>' (as earlier versions made).
 
         This keeps entity IDs stable when the integration is removed and added again,
         whatever device or area an entity is on. An ID already in the registry wins.
@@ -118,7 +119,7 @@ class ChannelEntity(StudioLiveEntity):
     be put in an area; input channels stay on the console device.
     """
 
-    # what the entity is, e.g. "volume" -> "Aux 7 Sub volume" (console) / "Volume" (bus)
+    # what the entity is, e.g. "fader" -> "Ch 3 Vocal fader" (console) / "Fader" (bus)
     _what: str = ""
 
     def __init__(self, hub: StudioLiveHub, channel: Channel, suffix: str, paths: list[str]) -> None:
@@ -142,7 +143,7 @@ class ChannelEntity(StudioLiveEntity):
             return self.legacy_name
         if self.hub.linked_partner(self.bus) is None:
             return self._what[:1].upper() + self._what[1:]
-        # one side of a linked pair: "Aux 5 volume" on the "Monitors" device
+        # one side of a linked pair: "Aux 5 fader" on the "Monitors" device
         return f"{self.hub.base_label(self.channel)} {self._what}"
 
     def cancel_fades(self) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.typing import ConfigType
@@ -92,6 +94,43 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
     async_start_discovery(hass)
     return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> bool:
+    """1.1 -> 1.2: rename fader entity IDs from ..._volume to ..._fader."""
+    if entry.version > 1:
+        return False  # from a newer version of the integration
+    if entry.minor_version < 2:
+        _rename_fader_entity_ids(hass, entry)
+        hass.config_entries.async_update_entry(entry, minor_version=2)
+    return True
+
+
+_VOLUME_ID = re.compile(r"_volume(_\d+)?$")  # also "..._volume_2" (a taken ID's suffix)
+
+
+def _rename_fader_entity_ids(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Fader numbers were "volume" up to v0.7.0: "..._volume" IDs become "..._fader".
+
+    An ID that no longer ends in _volume (or _volume_N) is left alone, and so is one whose
+    new ID is already taken. Never raises: a failed rename must not stop the setup.
+    """
+    reg = er.async_get(hass)
+    for item in er.async_entries_for_config_entry(reg, entry.entry_id):
+        if item.domain != "number" or not item.unique_id.endswith("_volume"):
+            continue
+        new_id = _VOLUME_ID.sub(r"_fader\1", item.entity_id)
+        if new_id == item.entity_id:
+            continue
+        if reg.async_is_registered(new_id) or not hass.states.async_available(new_id):
+            _LOGGER.warning("Kept %s: %s is already taken", item.entity_id, new_id)
+            continue
+        try:
+            reg.async_update_entity(item.entity_id, new_entity_id=new_id)
+        except ValueError as err:
+            _LOGGER.warning("Kept %s: %s", item.entity_id, err)
+        else:
+            _LOGGER.info("Renamed %s to %s", item.entity_id, new_id)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> bool:

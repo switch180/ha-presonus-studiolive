@@ -2,7 +2,7 @@ blueprint:
   name: StudioLive - quiet hours fade
   description: >-
     Fades StudioLive buses down to a quiet level at a set time, and optionally back up in the
-    morning. The fade runs in the console's own steps; touching the volume stops it.
+    morning. The fade runs in the console's own steps; touching the fader stops it.
   domain: automation
   source_url: https://github.com/switch180/ha-presonus-studiolive/blob/main/blueprints/automation/presonus_studiolive/quiet_hours_fade.yaml
   input:

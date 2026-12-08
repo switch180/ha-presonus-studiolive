@@ -8,7 +8,7 @@
 - **A Repairs issue "… has been offline":** only with the **Report a long outage in Repairs** option. It follows the steps it lists and clears itself when the console reconnects.
 - **The mixer card shows "Configuration error":** reload the page. If it stays, check that **Settings → Dashboards → ⋮ → Resources** lists `/presonus_studiolive/studiolive-mixer-card.js` (the integration adds it; with YAML-managed resources add it yourself as a `module`).
 - **Preamp gain is unavailable:** that input's source is digital (network or USB), so the analog preamp isn't used.
-- **Diagnostics:** Settings → Devices & services → PreSonus StudioLive → ⋮ → Download diagnostics. The access code, serial and host are redacted.
+- **Diagnostics:** Settings → Devices & services → A2 for StudioLive Series III → ⋮ → Download diagnostics. The access code, serial and host are redacted.
 - **Debug logging:**
 
   ```yaml
@@ -22,7 +22,7 @@
 
 StudioLive consoles announce themselves with a UDP broadcast from port 53000 to 255.255.255.255, port 47809, about every 2.5 seconds. Broadcasts are never routed, so Home Assistant must be on the same VLAN/subnet as the mixer; no firewall rule can carry discovery across VLANs. (In a UniFi zone-based firewall, traffic within one network isn't filtered by zone policies, so there is nothing to allow there.)
 
-- Until a console is set up, use **Add integration → PreSonus StudioLive**: it listens for a few seconds and lists the consoles it hears. The background **Discovered** card relies on the console's DHCP requests and can take a while.
+- Until a console is set up, use **Add integration → A2 for StudioLive Series III**: it listens for a few seconds and lists the consoles it hears. The background **Discovered** card relies on the console's DHCP requests and can take a while.
 - If Home Assistant is on a different VLAN, give it a network interface on the mixer's network, or add the mixer by IP address. For manual setup across VLANs (e.g. UniFi **Settings → Policy Engine (Zones)**), allow TCP 53000 from Home Assistant to the mixer, and UDP from the mixer to Home Assistant for the meters (the mixer sends them to the port the integration registers).
 - If Home Assistant runs as a virtual machine, check that its network interface is on the mixer's VLAN and that no hypervisor firewall drops inbound traffic on it (for example Proxmox `firewall=1` with an inbound DROP policy). On the host, `tcpdump -ni <vm tap> udp port 47809` should show the announcements.
 

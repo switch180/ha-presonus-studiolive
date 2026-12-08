@@ -1,19 +1,25 @@
 # Entities
 
-Names come from the channel names on the console. A bus's entities are named after its device, for example **Monitors** (the media player), **Monitors Aux 5 volume**, **Sub Volume**, **Sub Mute**; input channels keep the console's names, for example **StudioLive 24R Ch 3 Vocal volume**.
+Names come from the channel names on the console. A bus's entities are named after its device, for example **Monitors** (the media player), **Monitors Aux 5 fader**, **Sub Fader**, **Sub Mute**; input channels keep the console's names, for example **StudioLive 24R Ch 3 Vocal fader**. Fader entity IDs end in `_fader`; up to v0.7.0 they ended in `_volume` (see [Upgrading to 0.7.1](#upgrading-to-071)).
+
+## Upgrading to 0.7.1
+
+**Breaking:** the dB fader numbers are now called **Fader** instead of **Volume**, and their entity IDs end in `_fader` instead of `_volume`, for example `number.studiolive_24r_aux_7_sub_volume` → `number.studiolive_24r_aux_7_sub_fader`. Existing IDs are renamed once when 0.7.1 first starts; IDs that no longer end in `_volume`, or whose new ID is already taken, are left alone (a warning in the log names them).
+
+Home Assistant does not update references to the old IDs. **Update automations, scripts and dashboards that name `number.…_volume` by hand.** Media player IDs, which the mixer card and the blueprints use, don't change.
 
 ## Devices
 
 The console is one device. Each output bus (Main, each aux bus, and FX buses and subgroups when they're turned on) is its own device under it, named as on the console: for example **Monitors** for a linked Aux 5/6 pair or **Sub** for Aux 7. A bus device holds that bus's media player, faders, mutes, solos and meters, so you can put it in an area, e.g. Monitors in the Living room. Input channels, mute groups, project/scene and the connection sensor stay on the console device.
 
-Entity IDs don't depend on these devices: they are the same as in earlier versions, for example `media_player.studiolive_24r_aux_5_6_monitors`, also after removing and re-adding the integration.
+Entity IDs don't depend on these devices: they stay the same, for example `media_player.studiolive_24r_aux_5_6_monitors`, also after removing and re-adding the integration. The one change was in v0.7.1, when fader IDs went from `…_volume` to `…_fader` (see [Upgrading to 0.7.1](#upgrading-to-071)).
 
-By default you get Main, the aux buses, the mute groups and the console-wide entities. Inputs, FX, subgroups, DCAs and sends are options (**Settings → Devices & services → PreSonus StudioLive → Configure**); see [Options](install.md#options).
+By default you get Main, the aux buses, the mute groups and the console-wide entities. Inputs, FX, subgroups, DCAs and sends are options (**Settings → Devices & services → A2 for StudioLive Series III → Configure**); see [Options](install.md#options).
 
 | Entity | Per | Notes |
 |---|---|---|
 | `media_player` | Main, each Aux, FX bus and Subgroup | Turning it **off mutes** the bus (both sides of a linked pair) and **on unmutes** it (option **Turning a bus off mutes it**, on by default); see [Bus state](#bus-media-player-state). Volume 100% = the **Max level at 100%** option (0 dB, unity, by default), so voice commands, tiles and Music Assistant can't push the bus into overdrive. Volume up/down steps in dB and stops at that level. Mute. A linked stereo pair is one entity (device "Monitors"). Attributes: `volume_db`, `max_db`, `is_volume_muted` (also while off), `fader_position` (raw fader 0–1 over the full −84…+10 dB range), `path`, `linked_with`. |
-| `number` … volume | every channel and bus | Fader level in dB (−84 to +10). DCA faders are disabled by default. |
+| `number` … fader | every channel and bus | Fader level in dB (−84 to +10). DCA faders are disabled by default. |
 | `switch` … mute | every channel and bus | |
 | `switch` … solo | inputs, returns, FX returns, aux buses, subgroups, DCAs | Disabled by default. Main and FX buses have no solo. |
 | `binary_sensor` Solo active | console | On while anything on the console is soloed |
@@ -95,7 +101,7 @@ A blueprint mutes a bus (or turns off an amplifier plug) after silence; see [Aut
 
 ## Action: `presonus_studiolive.fade`
 
-Fades a bus media player or any fader (`number` … volume) to a level in dB over a time:
+Fades a bus media player or any fader (`number` … fader) to a level in dB over a time:
 
 ```yaml
 action: presonus_studiolive.fade
@@ -108,7 +114,7 @@ data:
 
 - On a media player the target is limited to **Max level at 100%**; on a `number` fader it isn't.
 - The fade runs in the background, so the automation goes on at once. Add `wait: true` to wait for it to finish.
-- Changing the same channel's volume (slider, up/down, the `number`), muting it, or starting another fade on it stops a running fade. On a linked pair, either side counts.
+- Moving the same channel's fader (slider, up/down, the `number`), muting it, or starting another fade on it stops a running fade. On a linked pair, either side counts.
 
 ## Action: `presonus_studiolive.recall_scene`
 
@@ -131,13 +137,13 @@ When you link or unlink a stereo pair, or the console's channel layout changes, 
 
 When an action can't reach the console, the automation trace and the phone toast say so, for example "The mixer is not connected." While the connection is down the entities are unavailable. The integration logs one line when the connection drops and one when it's back.
 
-## Volume vs gain
+## Fader vs gain
 
-- **Volume** is the fader level.
+- **Fader** is the channel's level in dB, as on the console. A bus media player's **volume** is the same fader, scaled so 100% is **Max level at 100%**.
 - **Preamp gain** sets the input level going into the console.
 - **Send level** is how much of an input goes into an aux mix.
 
-Use volume for "turn the speakers up or down".
+Use the fader (or the media player) for "turn the speakers up or down".
 
 ## Voice (Assist)
 
