@@ -36,10 +36,14 @@ async def list_presets(hub: StudioLiveHub, path: str) -> dict[str, str]:
 
 
 def project_folder(project: object) -> str | None:
-    """The loaded project's folder (file) name, or None when no project is loaded."""
+    """The loaded project's file name (as listed in presets/proj), or None.
+
+    Consoles report it as "proj/01.Name.proj", "01.Name.proj" or just a name.
+    """
     if not project:
         return None
-    return str(project) if "." in str(project) else f"{project}.proj"
+    name = str(project).removeprefix("proj/")
+    return name if name.endswith(".proj") else f"{name}.proj"
 
 
 async def list_projects(hub: StudioLiveHub) -> dict[str, str]:
@@ -47,7 +51,9 @@ async def list_projects(hub: StudioLiveHub) -> dict[str, str]:
 
 
 async def list_scenes(hub: StudioLiveHub, folder: str) -> dict[str, str]:
-    return await list_presets(hub, f"presets/proj/{folder}")
+    """Scenes only: a project folder also holds other files (e.g. its .cnfg)."""
+    files = await list_presets(hub, f"presets/proj/{folder}")
+    return {title: name for title, name in files.items() if name.lower().endswith(".scn")}
 
 
 def find(choices: dict[str, str], wanted: str) -> str | None:

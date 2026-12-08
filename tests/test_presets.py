@@ -84,3 +84,23 @@ async def test_no_project_loaded(hass: HomeAssistant) -> None:
     await hass.config_entries.async_unload(e.entry_id)
     await hass.async_block_till_done()
     await m.stop()
+
+
+def test_project_folder_forms() -> None:
+    from custom_components.presonus_studiolive.presets import project_folder
+
+    assert project_folder("proj/01.SDK test.proj") == "01.SDK test.proj"
+    assert project_folder("01.SDK test.proj") == "01.SDK test.proj"
+    assert project_folder("proj1") == "proj1.proj"
+    assert project_folder("") is None
+
+
+async def test_only_scene_files_are_scenes(
+    hass: HomeAssistant, entry: MockConfigEntry, mixer: FakeMixer
+) -> None:
+    from custom_components.presonus_studiolive.presets import list_scenes
+
+    mixer.files["presets/proj/proj2.proj"].append({"name": "x.cnfg", "title": "Proj config"})
+    scenes = await list_scenes(entry.runtime_data, "proj2.proj")
+    assert "Proj config" not in scenes
+    assert "Show A" in scenes
