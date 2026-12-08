@@ -8,7 +8,9 @@ The console is one device. Each output bus (Main, each aux bus, and FX buses and
 
 Entity IDs don't depend on these devices: they stay the same, for example `media_player.studiolive_24r_aux_5_6_monitors`, also after removing and re-adding the integration.
 
-By default you get Main, the aux buses, the mute groups and the console-wide entities. Inputs, FX, subgroups, DCAs and sends are options (**Settings → Devices & services → A2 for StudioLive Series III → Configure**); see [Options](install.md#options).
+By default you get Main, the aux buses, the mute groups and the console-wide entities. Inputs, FX, subgroups, DCAs and sends are options (**Settings → Devices & services → A2 for StudioLive Series III → Configure**); see [Options](install.md#options). Turning an option off removes its entities. Entities of channels or features the console no longer has are removed when the integration starts. A removed entity that comes back keeps its entity ID, name, area and enabled state.
+
+Many entities are disabled by default, so the integration's page lists a large number of disabled entities. With every option on, a 24R has 512 send levels and 512 send on/off switches (32 inputs × 16 aux mixes); enable only the ones you use.
 
 | Entity | Per | Notes |
 |---|---|---|

@@ -30,6 +30,7 @@ async def async_setup_entry(
 ) -> None:
     hub = entry.runtime_data
     async_add_entities(pin_entity_ids("select", [ProjectSelect(hub), SceneSelect(hub)]))
+    entry.runtime_data.platforms_ready.add("select")
 
 
 class _PresetSelect(StudioLiveEntity, SelectEntity):

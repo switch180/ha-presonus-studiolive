@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import attr
 import voluptuous as vol
 from aiostudiolive import CannotConnect, StudioLiveClient
 from homeassistant.components.http import StaticPathConfig
@@ -97,12 +98,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> bool:
-    """1.1 -> 1.2: rename fader entity IDs from ..._volume to ..._fader."""
+    """1.1/1.2 -> 1.3: rename fader entity IDs from ..._volume to ..._fader.
+
+    1.2 renamed only the faders in the registry at the time; faders of channel types that
+    were turned off came back as ..._volume later (see _fix_deleted_fader_ids), so 1.3
+    renames again.
+    """
     if entry.version > 1:
         return False  # from a newer version of the integration
-    if entry.minor_version < 2:
+    if entry.minor_version < 3:
         _rename_fader_entity_ids(hass, entry)
-        hass.config_entries.async_update_entry(entry, minor_version=2)
+        hass.config_entries.async_update_entry(entry, minor_version=3)
     return True
 
 
@@ -131,6 +137,68 @@ def _rename_fader_entity_ids(hass: HomeAssistant, entry: ConfigEntry) -> None:
             _LOGGER.warning("Kept %s: %s", item.entity_id, err)
         else:
             _LOGGER.info("Renamed %s to %s", item.entity_id, new_id)
+
+
+def _fix_deleted_fader_ids(hass: HomeAssistant, serial: str) -> None:
+    """Make removed faders come back as ..._fader, not as their old ..._volume ID.
+
+    The registry remembers removed entities (a channel type turned off in the options, or
+    the integration removed) and gives an entity made again with the same unique ID its old
+    entity ID back.
+    """
+    try:
+        _rewrite_deleted_fader_ids(er.async_get(hass), serial)
+    except Exception:  # registry internals; must never stop the setup
+        _LOGGER.warning("Could not update the IDs of removed faders", exc_info=True)
+
+
+def _rewrite_deleted_fader_ids(reg: er.EntityRegistry, serial: str) -> None:
+    prefix = f"{serial}_"
+    changed = False
+    for key, item in list(reg.deleted_entities.items()):
+        if (
+            item.platform != DOMAIN
+            or not item.entity_id.startswith("number.")
+            or not item.unique_id.startswith(prefix)
+            or not item.unique_id.endswith("_volume")
+        ):
+            continue
+        new_id = _VOLUME_ID.sub(r"_fader\1", item.entity_id)
+        if new_id != item.entity_id:
+            reg.deleted_entities[key] = attr.evolve(item, entity_id=new_id)
+            changed = True
+    if changed:
+        reg.async_schedule_save()
+
+
+@callback
+def _async_remove_stale_entities(
+    hass: HomeAssistant, entry: StudioLiveConfigEntry, hub: StudioLiveHub
+) -> None:
+    """Drop registry entries this setup didn't make: channels or features the console no
+    longer has, and unique IDs of earlier versions. Scenes are kept up to date by scene.py.
+
+    Only platforms whose setup finished are checked: Home Assistant logs a failed platform
+    setup without raising, and its entities must not be pruned for that.
+
+    Optional entities that depend on a state key (SD recorder, monitor level, talkback,
+    high-pass, routing) are pruned if the console doesn't report the key at one startup.
+    The registry remembers removed entries, so one that comes back later gets its entity
+    ID, name, area and enabled state back.
+    """
+    reg = er.async_get(hass)
+    scenes = f"{hub.serial}_scene_"
+    stale = [
+        item.entity_id
+        for item in er.async_entries_for_config_entry(reg, entry.entry_id)
+        if item.domain in hub.platforms_ready
+        and item.unique_id not in hub.created_uids
+        and not item.unique_id.startswith(scenes)
+    ]
+    for entity_id in stale:
+        reg.async_remove(entity_id)
+    if stale:
+        _LOGGER.info("Removed %d stale entities: %s", len(stale), ", ".join(stale))
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> bool:
@@ -178,6 +246,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
         .id
     )
     _async_track_outage(hass, entry, hub)
+    _fix_deleted_fader_ids(hass, hub.serial)
     # Categories turned off in the options are not created; drop their old registry entries.
     async_remove_unselected(
         hass, entry.entry_id, hub.serial, hub.kinds, hub.sends, signal_enabled(entry.options)
@@ -189,6 +258,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
         await hub.meters.start()
         hub.start_detectors()
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        _async_remove_stale_entities(hass, entry, hub)
         _async_remove_stale_devices(hass, entry, hub)
     except Exception:
         await hub.meters.stop()

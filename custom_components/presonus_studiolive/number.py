@@ -39,6 +39,7 @@ async def async_setup_entry(
         auxes = hub.channels("aux")
         entities += [SendLevel(hub, ch, aux) for ch in hub.channels("line") for aux in auxes]
     async_add_entities(pin_entity_ids("number", entities))
+    entry.runtime_data.platforms_ready.add("number")
 
 
 class Fader(ChannelEntity, NumberEntity):

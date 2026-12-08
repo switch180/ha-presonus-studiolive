@@ -20,6 +20,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     async_add_entities(pin_entity_ids("event", [RecallEvent(entry.runtime_data)]))
+    entry.runtime_data.platforms_ready.add("event")
 
 
 class RecallEvent(StudioLiveEntity, EventEntity):

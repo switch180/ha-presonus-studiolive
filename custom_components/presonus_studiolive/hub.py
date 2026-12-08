@@ -116,6 +116,10 @@ class StudioLiveHub:
     disconnects: deque[dict[str, Any]] = field(default_factory=lambda: deque(maxlen=10))
     connection_listeners: list[Callable[[bool], None]] = field(default_factory=list)
     last_error: str | None = None  # why the last outage happened, in words
+    # unique IDs of the entities this setup made (also disabled ones); the rest is stale
+    created_uids: set[str] = field(default_factory=set)
+    # platforms whose setup finished; only their registry entries are checked for staleness
+    platforms_ready: set[str] = field(default_factory=set)
 
     def start(self) -> None:
         self._unsubs.append(self.client.on_change(self._on_change))

@@ -54,6 +54,7 @@ async def async_setup_entry(
         entities += [MeterSensor(hub, ch) for ch in hub.channels("aux")]
         entities += [MeterSensor(hub, ch) for ch in hub.channels("line")]
     async_add_entities(pin_entity_ids("sensor", entities))
+    entry.runtime_data.platforms_ready.add("sensor")
 
 
 class PathSensor(StudioLiveEntity, SensorEntity):

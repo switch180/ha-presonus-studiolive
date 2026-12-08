@@ -38,6 +38,7 @@ async def async_setup_entry(
             if hub.detector(ch) is not None:  # one per bus, with signal sensing on
                 entities += [SignalSensor(hub, ch), ClipSensor(hub, ch)]
     async_add_entities(pin_entity_ids("binary_sensor", entities))
+    entry.runtime_data.platforms_ready.add("binary_sensor")
 
 
 class Connected(StudioLiveEntity, BinarySensorEntity):
