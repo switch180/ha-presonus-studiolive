@@ -14,7 +14,14 @@
  *     - media_player.studiolive_24r_aux_5_6_monitors
  *     - media_player.studiolive_24r_aux_7_sub
  */
-const VERSION = "0.3.1";
+// The integration serves this file as a dashboard resource with ?v=<integration version>.
+const VERSION = (() => {
+  try {
+    return new URL(import.meta.url).searchParams.get("v") || "dev";
+  } catch (_err) {
+    return "dev";
+  }
+})();
 const METER_WS = "presonus_studiolive/subscribe_meters";
 const FADER_WS = "presonus_studiolive/set_fader";
 const METER_MIN_DB = -60;
@@ -408,7 +415,18 @@ class StudioLiveMixerCardEditor extends HTMLElement {
       this._form.computeLabel = (s) =>
         ({ title: "Title", entities: "Bus media players", meters: "Live level meters" })[s.name] || s.name;
       this._form.addEventListener("value-changed", (ev) => {
-        this._config = { ...this._config, ...ev.detail.value };
+        const value = { ...ev.detail.value };
+        if (Array.isArray(value.entities)) {
+          // keep per-strip options (e.g. name:) of entities that stay in the list
+          const before = new Map(
+            (this._config.entities || []).map((e) => (typeof e === "string" ? [e, { entity: e }] : [e.entity, e])),
+          );
+          value.entities = value.entities.map((id) => {
+            const old = before.get(id);
+            return old && Object.keys(old).length > 1 ? old : id;
+          });
+        }
+        this._config = { ...this._config, ...value };
         this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true }));
       });
       this.appendChild(this._form);
@@ -435,7 +453,7 @@ if (!customElements.get("studiolive-mixer-card")) {
     type: "studiolive-mixer-card",
     name: "StudioLive Mixer",
     description: "Faders, live meters and mutes for PreSonus StudioLive buses",
-    preview: false,
+    preview: true,
     documentationURL: "https://switch180.github.io/ha-presonus-studiolive/card/",
   });
   console.info(`%c STUDIOLIVE-MIXER-CARD %c ${VERSION} `, "background:#1a73e8;color:#fff", "");

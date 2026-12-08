@@ -202,3 +202,13 @@ async def test_fade_replaced_by_new_fade(
     await first
     await asyncio.sleep(0.3)
     assert abs(mixer.values["aux/ch7/volume"] - 0.146) < 2e-3
+
+
+def test_translations_match_strings() -> None:
+    import json
+    from pathlib import Path
+
+    base = Path(__file__).parent.parent / "custom_components" / "presonus_studiolive"
+    strings = json.loads((base / "strings.json").read_text(encoding="utf-8"))
+    en = json.loads((base / "translations" / "en.json").read_text(encoding="utf-8"))
+    assert strings == en
