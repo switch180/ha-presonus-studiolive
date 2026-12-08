@@ -53,14 +53,17 @@ async def test_scene_entities_follow_the_project(
     await mixer.broadcast("PS", p.encode_ps("presets/loaded_project_name", "proj2"))
     await _wait(lambda: hass.states.get("scene.test_mixer_scene_show_a") is not None)
     assert hass.states.get("scene.test_mixer_scene_show_b") is not None
-    reg = er.async_get(hass)
-    await _wait(lambda: reg.async_get(SCENE1) is None)
+    # the old project's scene stays (areas, aliases survive), unavailable until it's back
+    await _wait(lambda: hass.states.get(SCENE1).state == "unavailable")
+    assert er.async_get(hass).async_get(SCENE1) is not None
     titles = {
         s.attributes["friendly_name"]
         for s in hass.states.async_all("scene")
         if s.state != "unavailable"
     }
     assert titles == {"Show A", "Show B"}
+    await mixer.broadcast("PS", p.encode_ps("presets/loaded_project_name", "proj1"))
+    await _wait(lambda: hass.states.get(SCENE1).state != "unavailable")
 
 
 async def test_scene_option_off_removes_them(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -131,3 +134,62 @@ async def test_reload_when_a_link_changes(
             reload.assert_called_once_with(entry.entry_id)
     finally:
         integ.LAYOUT_SETTLE_SECONDS = old
+
+
+async def test_failed_scene_list_keeps_scenes(
+    hass: HomeAssistant, entry: MockConfigEntry, mixer: FakeMixer
+) -> None:
+    from unittest.mock import patch
+
+    from aiostudiolive import StudioLiveError
+    from homeassistant.exceptions import HomeAssistantError
+
+    with patch.object(
+        entry.runtime_data.client, "list_files", side_effect=StudioLiveError("timeout")
+    ):
+        await mixer.broadcast("PS", p.encode_ps("presets/loaded_project_name", "proj2"))
+        await asyncio.sleep(0.5)
+        assert hass.states.get(SCENE1).state != "unavailable"
+        assert er.async_get(hass).async_get(SCENE1) is not None
+        with pytest.raises(HomeAssistantError) as exc:
+            await hass.services.async_call(
+                DOMAIN, "recall_scene", {"project": "Project 2"}, blocking=True
+            )
+        assert exc.value.translation_key == "list_failed"
+
+
+async def test_recall_event_unavailable_offline(
+    hass: HomeAssistant, entry: MockConfigEntry, mixer: FakeMixer
+) -> None:
+    mixer.silent = True
+    await mixer.drop_clients()
+    await _wait(lambda: hass.states.get("event.test_mixer_recall").state == "unavailable")
+
+
+async def test_input_link_does_not_reload(hass: HomeAssistant, mixer: FakeMixer) -> None:
+    from unittest.mock import patch
+
+    from homeassistant.const import CONF_HOST, CONF_PORT
+
+    import custom_components.presonus_studiolive as integ
+
+    e = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="TEST0001",
+        title="Test Mixer",
+        data={CONF_HOST: "127.0.0.1", CONF_PORT: mixer.port},
+    )  # default options: no input channels
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    await hass.async_block_till_done()
+    old = integ.LAYOUT_SETTLE_SECONDS
+    integ.LAYOUT_SETTLE_SECONDS = 0.1
+    try:
+        with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+            await mixer.apply("line/ch1/link", 1.0, exclude=None)
+            await asyncio.sleep(0.4)
+            reload.assert_not_called()
+    finally:
+        integ.LAYOUT_SETTLE_SECONDS = old
+    await hass.config_entries.async_unload(e.entry_id)
+    await hass.async_block_till_done()

@@ -118,6 +118,13 @@ def _invalid(key: str, **placeholders: str) -> ServiceValidationError:
     )
 
 
+def _listed(files: dict[str, str] | None) -> dict[str, str]:
+    """A preset list, or a connection error (not "unknown scene") when it couldn't be read."""
+    if files is None:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="list_failed")
+    return files
+
+
 async def async_recall_scene(hass: HomeAssistant, data: dict[str, Any]) -> None:
     """Recall a project and/or a scene by title or file name."""
     from .entity import guarded
@@ -132,7 +139,7 @@ async def async_recall_scene(hass: HomeAssistant, data: dict[str, Any]) -> None:
         raise _invalid("choose_console")
     hub = entries[0].runtime_data
     if ATTR_PROJECT in data:
-        folder = find(await guarded(hub, list_projects(hub)), data[ATTR_PROJECT])
+        folder = find(_listed(await guarded(hub, list_projects(hub))), data[ATTR_PROJECT])
         if folder is None:
             raise _invalid("unknown_project", project=data[ATTR_PROJECT])
     else:
@@ -142,7 +149,7 @@ async def async_recall_scene(hass: HomeAssistant, data: dict[str, Any]) -> None:
     if ATTR_SCENE not in data:
         await guarded(hub, hub.client.recall_project(folder))
         return
-    scene = find(await guarded(hub, list_scenes(hub, folder)), data[ATTR_SCENE])
+    scene = find(_listed(await guarded(hub, list_scenes(hub, folder))), data[ATTR_SCENE])
     if scene is None:
         raise _invalid("unknown_scene", scene=data[ATTR_SCENE])
     await guarded(hub, hub.client.recall_project(folder, scene))

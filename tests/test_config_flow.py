@@ -332,3 +332,16 @@ async def test_dhcp_other_presonus_device(hass: HomeAssistant) -> None:
         )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "not_studiolive"
+
+
+async def test_dhcp_known_console_not_probed(hass: HomeAssistant, entry) -> None:  # type: ignore[no-untyped-def]
+    from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+
+    info = DhcpServiceInfo(ip="127.0.0.1", hostname="x", macaddress="000a92022d8f")
+    with patch(f"{FLOW}._probe_details") as probe:
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_DHCP}, data=info
+        )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    probe.assert_not_called()

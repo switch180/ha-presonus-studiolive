@@ -70,14 +70,20 @@ class NoSerial(Exception):
 
 
 async def _probe(host: str, port: int) -> tuple[str, str]:
-    """Connect once; return (serial, title)."""
+    """Connect once; return (serial, title). See _probe_details for the model too."""
+    serial, title, _model = await _probe_details(host, port)
+    return serial, title
+
+
+async def _probe_details(host: str, port: int) -> tuple[str, str, str]:
+    """Connect once; return (serial, title, model)."""
     client = StudioLiveClient(host, port, client_name="Home Assistant", auto_reconnect=False)
     try:
         await client.connect(timeout=10)
         if not client.serial:
             raise NoSerial
         title = client.get("global/devicename") or client.model or "StudioLive"
-        return client.serial, str(title)
+        return client.serial, str(title), str(client.model or "StudioLive")
     finally:
         await client.close()
 
@@ -214,13 +220,14 @@ class StudioLiveConfigFlow(ConfigFlow, domain=DOMAIN):
         prefix, so ask the device for its serial first.
         """
         host = discovery_info.ip
+        self._async_abort_entries_match({CONF_HOST: host})  # known console: no probe
         try:
-            serial, title = await _probe(host, DEFAULT_PORT)
+            serial, title, model = await _probe_details(host, DEFAULT_PORT)
         except CannotConnect, NoSerial, TimeoutError, OSError:
             return self.async_abort(reason="not_studiolive")
         await self.async_set_unique_id(serial)
         self._abort_if_unique_id_configured(updates={CONF_HOST: host})
-        self._discovered = DiscoveredDevice(host=host, model=title, serial=serial, name=title)
+        self._discovered = DiscoveredDevice(host=host, model=model, serial=serial, name=title)
         self.context["title_placeholders"] = {"name": title}
         return await self.async_step_discovery_confirm()
 

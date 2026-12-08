@@ -19,13 +19,16 @@ def is_placeholder(title: str, name: str) -> bool:
     return "empty location" in f"{title} {name}".strip("* ").lower()
 
 
-async def list_presets(hub: StudioLiveHub, path: str) -> dict[str, str]:
-    """Return {title: file name} for a preset folder, without empty slots."""
+async def list_presets(hub: StudioLiveHub, path: str) -> dict[str, str] | None:
+    """Return {title: file name} for a preset folder, without empty slots.
+
+    None when the console couldn't be asked (callers keep what they have).
+    """
     try:
         files = await hub.client.list_files(path)
-    except StudioLiveError, TimeoutError, ValueError:
+    except StudioLiveError, TimeoutError, ValueError, OSError:
         _LOGGER.debug("Could not list %s", path)
-        return {}
+        return None
     out: dict[str, str] = {}
     for f in files:
         name = str(f.get("name", ""))
@@ -46,13 +49,15 @@ def project_folder(project: object) -> str | None:
     return name if name.endswith(".proj") else f"{name}.proj"
 
 
-async def list_projects(hub: StudioLiveHub) -> dict[str, str]:
+async def list_projects(hub: StudioLiveHub) -> dict[str, str] | None:
     return await list_presets(hub, "presets/proj")
 
 
-async def list_scenes(hub: StudioLiveHub, folder: str) -> dict[str, str]:
+async def list_scenes(hub: StudioLiveHub, folder: str) -> dict[str, str] | None:
     """Scenes only: a project folder also holds other files (e.g. its .cnfg)."""
     files = await list_presets(hub, f"presets/proj/{folder}")
+    if files is None:
+        return None
     return {title: name for title, name in files.items() if name.lower().endswith(".scn")}
 
 

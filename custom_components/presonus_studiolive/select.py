@@ -96,8 +96,8 @@ class ProjectSelect(_PresetSelect):
         super().__init__(hub, "project", PROJECT_PATH)
 
     async def _refresh(self) -> None:
-        if self.hub.client.connected:
-            self._files = await list_projects(self.hub)
+        if self.hub.client.connected and (files := await list_projects(self.hub)) is not None:
+            self._files = files
 
     @handle_errors
     async def async_select_option(self, option: str) -> None:
@@ -122,7 +122,10 @@ class SceneSelect(_PresetSelect):
         if str(project) != self._project and self.hub.client.connected:
             folder = project_folder(project)
             assert folder is not None
-            self._files = await list_scenes(self.hub, folder)
+            files = await list_scenes(self.hub, folder)
+            if files is None:
+                return  # couldn't ask the console: try again on the next refresh
+            self._files = files
             self._project, self._folder = str(project), folder
 
     @handle_errors

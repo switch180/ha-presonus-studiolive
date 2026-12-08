@@ -242,3 +242,15 @@ async def test_failing_fade_target_does_not_block_others(
             blocking=True,
         )
     assert abs(mixer.values["aux/ch7/volume"] - POS_0DB) < 2e-3  # aux 7 still faded
+
+
+async def test_invalid_value_is_a_validation_error(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    player = _entity(hass, AUX7)
+    with (
+        patch.object(entry.runtime_data.client, "set_volume", side_effect=ValueError("nan dB")),
+        pytest.raises(ServiceValidationError) as exc,
+    ):
+        await player.async_set_volume_level(0.5)
+    assert exc.value.translation_key == "invalid_value"

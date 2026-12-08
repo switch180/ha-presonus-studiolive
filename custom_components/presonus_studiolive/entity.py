@@ -8,7 +8,7 @@ from collections.abc import Awaitable, Callable, Coroutine
 from typing import Any, Concatenate
 
 from aiostudiolive import StudioLiveError
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity import Entity
 from homeassistant.util import slugify
 
@@ -28,6 +28,12 @@ async def guarded[T](hub: StudioLiveHub, write: Awaitable[T]) -> T:
         raise not_connected_error()
     try:
         return await write
+    except ValueError as err:  # e.g. a NaN or infinite level, or a value out of range
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="invalid_value",
+            translation_placeholders={"error": str(err)},
+        ) from err
     except (StudioLiveError, OSError, TimeoutError) as err:
         if not hub.client.connected:
             raise not_connected_error() from err

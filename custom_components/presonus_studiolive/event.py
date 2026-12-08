@@ -36,8 +36,9 @@ class RecallEvent(StudioLiveEntity, EventEntity):
         return self.hub.client.get(PROJECT_PATH), self.hub.client.get(SCENE_PATH)
 
     async def async_added_to_hass(self) -> None:
-        # no generic state writes: this entity only changes when it fires
         self.async_on_remove(self.hub.listen([PROJECT_PATH, SCENE_PATH], self._changed))
+        # connection changes: unavailable while the console is offline
+        self.async_on_remove(self.hub.listen(None, self.async_write_ha_state))
 
     @callback
     def _changed(self) -> None:

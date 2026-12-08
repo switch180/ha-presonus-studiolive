@@ -94,20 +94,17 @@ class SceneManager:
             return
         folder = project_folder(self.hub.client.get(PROJECT_PATH))
         scenes = await list_scenes(self.hub, folder) if folder else {}
+        if scenes is None:
+            return  # couldn't read the list: keep the scenes we have
         wanted = {
             ConsoleScene.key(folder, name): (title, name)
             for title, name in scenes.items()
             if folder
         }
-        for key in [k for k in self.entities if k not in wanted]:
-            entity = self.entities.pop(key)
-            await entity.async_remove(force_remove=True)
-        _remove_registry_scenes(
-            self.hass,
-            self.entry.entry_id,
-            self.hub.serial,
-            keep={f"{self.hub.serial}_{k}" for k in wanted},
-        )
+        # Scenes of another project (or deleted ones) stay in the registry, unavailable, so
+        # their areas, aliases and Assist exposure survive when that project comes back.
+        for key, entity in self.entities.items():
+            entity.set_present(key in wanted)
         new: list[ConsoleScene] = []
         for key, (title, name) in wanted.items():
             if (entity := self.entities.get(key)) is not None:
@@ -139,6 +136,19 @@ class ConsoleScene(StudioLiveEntity, Scene):
     @property
     def legacy_name(self) -> str:
         return f"scene {self._attr_name}"
+
+    _present = True
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._present
+
+    @callback
+    def set_present(self, present: bool) -> None:
+        if present != self._present:
+            self._present = present
+            if self.hass is not None:
+                self.async_write_ha_state()
 
     @callback
     def retitle(self, title: str) -> None:

@@ -338,7 +338,10 @@ class StudioLiveHub:
 
     def layout_signature(self) -> tuple[object, ...]:
         """Channel counts and stereo links: a change means entities must be rebuilt."""
-        counts = tuple((kind, self.client.channel_count(kind)) for kind in CHANNEL_KINDS)
+        # only channel types that have entities: an input link changes nothing here
+        counts = tuple(
+            (kind, self.client.channel_count(kind)) for kind in CHANNEL_KINDS if kind in self.kinds
+        )
         links = tuple(
             f"{kind}/ch{n}"
             for kind, count in counts
@@ -353,6 +356,7 @@ class StudioLiveHub:
         return [
             f"{kind}/ch{n}/link"
             for kind in ("aux", "fxbus", "sub", "line")
+            if kind in self.kinds
             for n in range(1, min(self.client.channel_count(kind), MAX_CHANNELS.get(kind, 0)) + 1)
         ]
 
