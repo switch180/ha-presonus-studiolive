@@ -121,6 +121,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
             translation_placeholders={"host": entry.data[CONF_HOST]},
         )
 
+    # again here (idempotent), so removing and re-adding a console in one session restores
+    # the card's resource and copy without a restart
+    integration = await async_get_integration(hass, DOMAIN)
+    await async_register_card(hass, str(integration.version), inject=False)
     hub = StudioLiveHub(
         client,
         entry.unique_id or client.serial or entry.entry_id,

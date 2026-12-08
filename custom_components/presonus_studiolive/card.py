@@ -11,9 +11,11 @@ script stays as a fallback for dashboards whose resources are managed in YAML.
 
 from __future__ import annotations
 
+import contextlib
 import filecmp
 import logging
-import shutil
+import os
+import tempfile
 from pathlib import Path
 
 from homeassistant.components.frontend import add_extra_js_url
@@ -36,14 +38,42 @@ def _is_ours(item: dict) -> bool:
 
 
 def _copy_to_www(www: Path) -> None:
-    target = www / LOCAL_SUBDIR / CARD_FILE.name
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if not target.exists() or not filecmp.cmp(CARD_FILE, target, shallow=False):
-        shutil.copyfile(CARD_FILE, target)
+    """Copy the card into config/www atomically; never write through a symlink."""
+    folder = www / LOCAL_SUBDIR
+    if folder.is_symlink():
+        raise OSError(f"{folder} is a symlink")
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / CARD_FILE.name
+    if target.is_file() and not target.is_symlink() and filecmp.cmp(CARD_FILE, target, False):
+        return
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".card-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as out:
+            out.write(CARD_FILE.read_bytes())
+        os.replace(tmp, target)  # atomic; replaces a symlink instead of following it
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
 
 
 def _remove_from_www(www: Path) -> None:
-    shutil.rmtree(www / LOCAL_SUBDIR, ignore_errors=True)
+    """Delete only our file, and the folder only if nothing else is in it."""
+    folder = www / LOCAL_SUBDIR
+    if folder.is_symlink():
+        return
+    with contextlib.suppress(FileNotFoundError):
+        (folder / CARD_FILE.name).unlink()
+    with contextlib.suppress(OSError):
+        folder.rmdir()  # fails (and is left) when it isn't empty
+
+
+def _local_served(hass: HomeAssistant) -> bool:
+    """Whether the frontend registered /local (it does only if www existed at its start)."""
+    app = getattr(getattr(hass, "http", None), "app", None)
+    if app is None:
+        return False
+    return any(getattr(res, "canonical", None) == "/local" for res in app.router.resources())
 
 
 async def _async_card_base_url(hass: HomeAssistant) -> str:
@@ -53,7 +83,7 @@ async def _async_card_base_url(hass: HomeAssistant) -> str:
     without it, the card uses the integration's own path until the next restart.
     """
     www = Path(hass.config.path("www"))
-    served = await hass.async_add_executor_job(www.is_dir)
+    served = _local_served(hass)
     try:
         await hass.async_add_executor_job(_copy_to_www, www)
     except OSError:
@@ -62,8 +92,9 @@ async def _async_card_base_url(hass: HomeAssistant) -> str:
     return LOCAL_URL if served else CARD_URL
 
 
-async def async_register_card(hass: HomeAssistant, version: str) -> None:
-    if "frontend" in hass.config.components:
+async def async_register_card(hass: HomeAssistant, version: str, *, inject: bool = True) -> None:
+    """Copy the card and add/update its dashboard resource. Safe to call repeatedly."""
+    if inject and "frontend" in hass.config.components:
         add_extra_js_url(hass, f"{CARD_URL}?v={version}")
     # a new version in the URL makes browsers and the apps fetch the new card
     url = f"{await _async_card_base_url(hass)}?v={version}"

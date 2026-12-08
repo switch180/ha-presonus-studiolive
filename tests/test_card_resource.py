@@ -145,23 +145,66 @@ async def test_served_from_local_once_www_exists(hass: HomeAssistant, tmp_path) 
     await _lovelace(hass)
     www = Path(hass.config.path("www"))
     await hass.async_add_executor_job(lambda: www.mkdir(exist_ok=True))
-    await async_register_card(hass, "3.0.0")
+    mine = www / "presonus_studiolive" / "mine.txt"
+    with patch("custom_components.presonus_studiolive.card._local_served", return_value=True):
+        await async_register_card(hass, "3.0.0")
+    await hass.async_add_executor_job(mine.write_text, "keep me")
     assert _ours(hass)[0]["url"] == f"{LOCAL_URL}?v=3.0.0"
     copied = www / "presonus_studiolive" / "studiolive-mixer-card.js"
     assert await hass.async_add_executor_job(copied.is_file)
     await async_unregister_card(hass)
     assert not await hass.async_add_executor_job(copied.exists)
+    assert await hass.async_add_executor_job(mine.exists)  # the user's file stays
     assert _ours(hass) == []
 
 
-async def test_first_run_without_www_uses_integration_path(hass: HomeAssistant) -> None:
-    import shutil
-    from pathlib import Path
-
+async def test_first_run_without_local_route_uses_integration_path(hass: HomeAssistant) -> None:
     await _lovelace(hass)
-    www = Path(hass.config.path("www"))
-    await hass.async_add_executor_job(lambda: shutil.rmtree(www, ignore_errors=True))
-    await async_register_card(hass, "3.0.0")
+    target = "custom_components.presonus_studiolive.card._local_served"
+    with patch(target, return_value=False):
+        await async_register_card(hass, "3.0.0")
     assert _ours(hass)[0]["url"] == f"{CARD_URL}?v=3.0.0"  # /local not served yet
-    await async_register_card(hass, "3.0.0")  # next start: www now exists
+    with patch(target, return_value=True):
+        await async_register_card(hass, "3.0.0")  # next start: /local is served
     assert _ours(hass)[0]["url"] == f"{LOCAL_URL}?v=3.0.0"
+
+
+async def test_copy_failure_falls_back(hass: HomeAssistant) -> None:
+    await _lovelace(hass)
+    with (
+        patch("custom_components.presonus_studiolive.card._local_served", return_value=True),
+        patch(
+            "custom_components.presonus_studiolive.card._copy_to_www",
+            side_effect=OSError("read-only"),
+        ),
+    ):
+        await async_register_card(hass, "3.0.0")
+    assert _ours(hass)[0]["url"] == f"{CARD_URL}?v=3.0.0"
+
+
+def test_copy_is_atomic_and_refuses_symlinked_folder(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from custom_components.presonus_studiolive.card import (
+        CARD_FILE,
+        _copy_to_www,
+        _remove_from_www,
+    )
+
+    _copy_to_www(tmp_path)
+    target = tmp_path / "presonus_studiolive" / CARD_FILE.name
+    assert target.read_bytes() == CARD_FILE.read_bytes()
+    elsewhere = tmp_path / "elsewhere.js"
+    elsewhere.write_text("not ours")
+    target.unlink()
+    target.symlink_to(elsewhere)
+    _copy_to_www(tmp_path)  # replaces the link, doesn't write through it
+    assert not target.is_symlink()
+    assert elsewhere.read_text() == "not ours"
+    _remove_from_www(tmp_path)
+    assert not (tmp_path / "presonus_studiolive").exists()
+    linked = tmp_path / "linked"
+    linked.mkdir()
+    other = tmp_path / "www2"
+    other.mkdir()
+    (other / "presonus_studiolive").symlink_to(linked)
+    with pytest.raises(OSError):  # noqa: PT011
+        _copy_to_www(other)

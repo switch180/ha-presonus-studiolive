@@ -10,13 +10,13 @@ If your configuration had no `www` folder before, the first run uses `/presonus_
 
 - After an upgrade the resource gets the new version number in its URL, so browsers and the companion apps load the new card instead of a cached copy.
 - Deleting the integration removes the resource.
-- A resource at `/presonus_studiolive/studiolive-mixer-card.js` or `/local/presonus_studiolive/studiolive-mixer-card.js` is managed by the integration: it is updated to the current version, and extra copies are removed. So is the folder `www/presonus_studiolive/`; don't put your own files there.
-- If your dashboard resources are managed in YAML (`lovelace: resource_mode: yaml`), add it yourself:
+- A resource at `/presonus_studiolive/studiolive-mixer-card.js` or `/local/presonus_studiolive/studiolive-mixer-card.js` is managed by the integration: it is updated to the current version, and extra copies are removed. So is the file in `www/presonus_studiolive/`; other files you put there are left alone.
+- If your dashboard resources are managed in YAML (`lovelace: resource_mode: yaml`), add it yourself (the integration still copies the file to `www/presonus_studiolive/`):
 
   ```yaml
   lovelace:
     resources:
-      - url: /presonus_studiolive/studiolive-mixer-card.js?v=0.7.0
+      - url: /local/presonus_studiolive/studiolive-mixer-card.js?v=0.7.0
         type: module
   ```
 
