@@ -1,4 +1,4 @@
-# PreSonus StudioLive for Home Assistant
+# A2 for StudioLive Series III
 
 [![CI](https://github.com/switch180/ha-presonus-studiolive/actions/workflows/ci.yml/badge.svg)](https://github.com/switch180/ha-presonus-studiolive/actions/workflows/ci.yml)
 [![Validate](https://github.com/switch180/ha-presonus-studiolive/actions/workflows/validate.yml/badge.svg)](https://github.com/switch180/ha-presonus-studiolive/actions/workflows/validate.yml)
@@ -13,7 +13,7 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 - **Discovered automatically**, and identified by serial number, so a new IP address is followed and removing/re-adding keeps entity IDs.
 - **A device and a media player for each output bus** (Main, Aux, FX, Subgroups), named as on the console ("Monitors", "Sub"), so you can put speakers in areas. Volume (100% = unity by default), volume up/down in 1 dB steps (configurable), mute, and on/off: off = muted or fader at −∞, otherwise playing (or idle when signal sensing hears silence). "Turn off the monitors" works with Assist. A linked stereo pair such as Aux 5/6 is one device.
 - **Choose what you get**, at setup and later under Configure: Main, the aux buses and mute groups always; inputs, FX, subgroups, DCAs, sends and signal/clip sensors are checkboxes.
-- **Fader volume in dB** (number) for every input, return, bus and DCA. **Mute** (switch) for every channel and bus. **Solo** for inputs, returns, aux buses, subgroups and DCAs (disabled by default), plus a **Solo active** sensor.
+- **Fader level in dB** (number) for every input, return, bus and DCA. **Mute** (switch) for every channel and bus. **Solo** for inputs, returns, aux buses, subgroups and DCAs (disabled by default), plus a **Solo active** sensor.
 - **Mute groups 1-8** (switches), named as on the console.
 - **Signal and clip sensors** per bus (an option): "audio present" and "clipped" binary sensors for automations, plus a blueprint that mutes a bus or switches off an amp after silence.
 - **Fat Channel** gate/compressor/EQ/limiter on/off, **high-pass** filter and **routing** to main and subgroups for inputs; read-only **pan**, send pan, **talkback**, **monitor level** and **SD recorder** status; firmware and round-trip diagnostics.
@@ -30,12 +30,12 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 
 1. In Home Assistant open **Marketplace** (formerly HACS) → ⋮ → **Custom repositories**.
 2. Add `https://github.com/switch180/ha-presonus-studiolive`, type **Integration**.
-3. Install **PreSonus StudioLive**, then restart Home Assistant.
-4. The console is discovered automatically: **Settings → Devices & services** shows it; select **Add**. Or **Add integration → PreSonus StudioLive** and pick it from the list, or enter its IP address. If its address changes, Home Assistant follows it.
+3. Install **A2 for StudioLive Series III**, then restart Home Assistant.
+4. The console is discovered automatically: **Settings → Devices & services** shows it; select **Add**. Or **Add integration → A2 for StudioLive Series III** and pick it from the list, or enter its IP address. If its address changes, Home Assistant follows it.
 
 ## Options
 
-Under **Settings → Devices & services → PreSonus StudioLive → Configure**: volume step, **Max level at 100%** (0 dB), **Turning a bus off mutes it** (on), which channel types get entities, signal/clip sensors with their thresholds, and **Report a long outage in Repairs** (off). One setting is **YAML-only**: `turn_on_default_db` (−40 dB), the level a bus at −∞ is turned on to when its previous level is unknown. See [Installation](https://switch180.github.io/ha-presonus-studiolive/install/#options).
+Under **Settings → Devices & services → A2 for StudioLive Series III → Configure**: volume step, **Max level at 100%** (0 dB), **Turning a bus off mutes it** (on), which channel types get entities, signal/clip sensors with their thresholds, and **Report a long outage in Repairs** (off). One setting is **YAML-only**: `turn_on_default_db` (−40 dB), the level a bus at −∞ is turned on to when its previous level is unknown. See [Installation](https://switch180.github.io/ha-presonus-studiolive/install/#options).
 
 ## Removal
 
@@ -61,7 +61,7 @@ entities:
 
 ## Terminology
 
-**Volume** is the fader level. **Preamp gain** is input gain staging. **Send level** is how much of an input goes into an aux mix. They are separate entities.
+**Fader** is the channel's level in dB; a bus media player's **volume** is the same fader, scaled so 100% = the cap. **Preamp gain** is input gain staging. **Send level** is how much of an input goes into an aux mix. They are separate entities.
 
 ## Library
 

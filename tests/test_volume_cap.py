@@ -57,7 +57,7 @@ async def test_volume_up_stops_at_cap(
     await hass.services.async_call(
         "number",
         "set_value",
-        {"entity_id": "number.test_mixer_aux_7_sub_volume", "value": -0.5},
+        {"entity_id": "number.test_mixer_aux_7_sub_fader", "value": -0.5},
         blocking=True,
     )
     for _ in range(3):
@@ -91,7 +91,7 @@ async def test_fade_honours_cap_but_number_does_not(
         DOMAIN,
         "fade",
         {
-            "entity_id": "number.test_mixer_aux_7_sub_volume",
+            "entity_id": "number.test_mixer_aux_7_sub_fader",
             "volume_db": 10,
             "duration": 0.1,
             "wait": True,
@@ -102,10 +102,10 @@ async def test_fade_honours_cap_but_number_does_not(
     await hass.services.async_call(
         "number",
         "set_value",
-        {"entity_id": "number.test_mixer_aux_7_sub_volume", "value": 6},
+        {"entity_id": "number.test_mixer_aux_7_sub_fader", "value": 6},
         blocking=True,
     )
-    await _wait(lambda: hass.states.get("number.test_mixer_aux_7_sub_volume").state == "6.0")
+    await _wait(lambda: hass.states.get("number.test_mixer_aux_7_sub_fader").state == "6.0")
 
 
 async def test_card_fader_reaches_full_range(

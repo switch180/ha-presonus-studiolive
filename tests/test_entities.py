@@ -36,7 +36,7 @@ async def test_entities_created(hass: HomeAssistant, entry: MockConfigEntry) -> 
     assert st.attributes["volume_level"] == pytest.approx(0.5 / 0.7466, abs=1e-3)
     assert st.attributes["max_db"] == 0.0
     assert hass.states.get("switch.test_mixer_aux_7_sub_mute").state == "off"
-    assert hass.states.get("number.test_mixer_main_volume").state == "0.0"
+    assert hass.states.get("number.test_mixer_main_fader").state == "0.0"
     assert hass.states.get("binary_sensor.test_mixer_connection").state == "on"
     reg = er.async_get(hass)
     solo = reg.async_get("switch.test_mixer_aux_7_sub_solo")
@@ -81,7 +81,7 @@ async def test_number_sets_db(
     await hass.services.async_call(
         "number",
         "set_value",
-        {"entity_id": "number.test_mixer_aux_7_sub_volume", "value": -10},
+        {"entity_id": "number.test_mixer_aux_7_sub_fader", "value": -10},
         blocking=True,
     )
     await _wait(lambda: abs(mixer.values["aux/ch7/volume"] - 0.492) < 1e-3)

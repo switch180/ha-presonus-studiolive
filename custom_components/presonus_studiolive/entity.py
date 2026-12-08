@@ -118,7 +118,7 @@ class ChannelEntity(StudioLiveEntity):
     be put in an area; input channels stay on the console device.
     """
 
-    # what the entity is, e.g. "volume" -> "Aux 7 Sub volume" (console) / "Volume" (bus)
+    # what the entity is, e.g. "fader" -> "Ch 3 Vocal fader" (console) / "Fader" (bus)
     _what: str = ""
 
     def __init__(self, hub: StudioLiveHub, channel: Channel, suffix: str, paths: list[str]) -> None:
@@ -142,7 +142,7 @@ class ChannelEntity(StudioLiveEntity):
             return self.legacy_name
         if self.hub.linked_partner(self.bus) is None:
             return self._what[:1].upper() + self._what[1:]
-        # one side of a linked pair: "Aux 5 volume" on the "Monitors" device
+        # one side of a linked pair: "Aux 5 fader" on the "Monitors" device
         return f"{self.hub.base_label(self.channel)} {self._what}"
 
     def cancel_fades(self) -> None:

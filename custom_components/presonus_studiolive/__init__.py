@@ -15,6 +15,7 @@ from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.typing import ConfigType
@@ -92,6 +93,32 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
     async_start_discovery(hass)
     return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> bool:
+    """1.1 -> 1.2: rename fader entity IDs from ..._volume to ..._fader."""
+    if entry.version > 1:
+        return False  # from a newer version of the integration
+    if entry.minor_version < 2:
+        _rename_fader_entity_ids(hass, entry)
+        hass.config_entries.async_update_entry(entry, minor_version=2)
+    return True
+
+
+def _rename_fader_entity_ids(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Fader numbers were "volume" up to v0.7. IDs the user changed are left alone."""
+    reg = er.async_get(hass)
+    for item in er.async_entries_for_config_entry(reg, entry.entry_id):
+        if (
+            item.domain != "number"
+            or not item.unique_id.endswith("_volume")
+            or not item.entity_id.endswith("_volume")
+        ):
+            continue
+        new_id = item.entity_id.removesuffix("_volume") + "_fader"
+        if reg.async_get(new_id) is None:
+            reg.async_update_entity(item.entity_id, new_entity_id=new_id)
+            _LOGGER.info("Renamed %s to %s", item.entity_id, new_id)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -> bool:

@@ -16,7 +16,7 @@ To try a build on a real Home Assistant before it is released:
 
 1. Push the change to `dev` and wait for CI to pass.
 2. Tag a prerelease above the current stable version, e.g. `v0.4.0b1`, then `v0.4.0b2`, and push the tag. The release workflow builds the zip and publishes a GitHub **prerelease**. The public docs are not updated for prereleases.
-3. In Home Assistant, enable prereleases for this repository once: **Settings → Devices & services → Marketplace** → the *PreSonus StudioLive* device → enable the **Pre-release** switch entity (it is disabled by default). The new version then appears as an update entity.
+3. In Home Assistant, enable prereleases for this repository once: **Settings → Devices & services → Marketplace** → the *A2 for StudioLive Series III* device → enable the **Pre-release** switch entity (it is disabled by default). The new version then appears as an update entity.
 4. Install the update and restart Home Assistant.
 
 Marketplace can only install tagged releases, not branches. Don't pin git or archive URLs in `manifest.json`: Home Assistant would reinstall them on every boot.

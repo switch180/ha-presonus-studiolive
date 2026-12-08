@@ -48,24 +48,24 @@ async def test_bus_devices(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     # media player, faders, mutes and meters of both sides sit on the bus device
     for eid in (
         AUX56,
-        "number.test_mixer_aux_5_monitors_volume",
-        "number.test_mixer_aux_6_monitors_volume",
+        "number.test_mixer_aux_5_monitors_fader",
+        "number.test_mixer_aux_6_monitors_fader",
         "switch.test_mixer_aux_5_monitors_mute",
         "switch.test_mixer_aux_6_monitors_mute",
         "sensor.test_mixer_aux_5_monitors_meter",
     ):
         assert device_of(eid) == monitors.id
-    assert device_of("number.test_mixer_aux_7_sub_volume") == sub.id
-    assert device_of("number.test_mixer_ch_1_volume") == console.id
+    assert device_of("number.test_mixer_aux_7_sub_fader") == sub.id
+    assert device_of("number.test_mixer_ch_1_fader") == console.id
     assert device_of("switch.test_mixer_mute_group_1") == console.id
     # names come from the bus device; entity IDs stay as before
     assert hass.states.get(AUX56).attributes["friendly_name"] == "Monitors"
-    assert hass.states.get("number.test_mixer_aux_7_sub_volume").attributes["friendly_name"] == (
-        "Sub Volume"
+    assert hass.states.get("number.test_mixer_aux_7_sub_fader").attributes["friendly_name"] == (
+        "Sub Fader"
     )
-    assert hass.states.get("number.test_mixer_aux_5_monitors_volume").attributes[
+    assert hass.states.get("number.test_mixer_aux_5_monitors_fader").attributes[
         "friendly_name"
-    ] == ("Monitors Aux 5 volume")
+    ] == ("Monitors Aux 5 fader")
 
 
 async def test_turn_off_mutes_both_sides(

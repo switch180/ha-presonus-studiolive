@@ -1,4 +1,4 @@
-"""Number entities: fader volume (dB), preamp gain and optional send levels."""
+"""Number entities: fader level (dB), preamp gain and optional send levels."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     hub = entry.runtime_data
-    entities: list[NumberEntity] = [FaderVolume(hub, ch) for ch in hub.all_channels()]
+    entities: list[NumberEntity] = [Fader(hub, ch) for ch in hub.all_channels()]
     entities += [PreampGain(hub, ch) for ch in hub.channels("line")]
     entities += [
         HighPass(hub, ch)
@@ -41,7 +41,7 @@ async def async_setup_entry(
     async_add_entities(pin_entity_ids("number", entities))
 
 
-class FaderVolume(ChannelEntity, NumberEntity):
+class Fader(ChannelEntity, NumberEntity):
     """Fader level in dB."""
 
     _attr_native_min_value = MIN_DB
@@ -50,7 +50,7 @@ class FaderVolume(ChannelEntity, NumberEntity):
     _attr_native_unit_of_measurement = DB
     _attr_mode = NumberMode.SLIDER
 
-    _what = "volume"
+    _what = "fader"
     _attr_translation_key = "volume"
 
     def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:

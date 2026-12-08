@@ -17,7 +17,7 @@ from custom_components.presonus_studiolive import media_player, number, select, 
 from custom_components.presonus_studiolive.const import DOMAIN
 
 AUX7 = "media_player.test_mixer_aux_7_sub"
-AUX7_NUMBER = "number.test_mixer_aux_7_sub_volume"
+AUX7_NUMBER = "number.test_mixer_aux_7_sub_fader"
 POS_0DB = 0.7466
 POS_M40 = 0.146
 
@@ -147,7 +147,7 @@ async def test_fade_number_target(
     await hass.services.async_call(
         DOMAIN,
         "fade",
-        {"entity_id": "number.test_mixer_ch_1_volume", "volume_db": -40, "duration": 0.2},
+        {"entity_id": "number.test_mixer_ch_1_fader", "volume_db": -40, "duration": 0.2},
         blocking=True,
     )
     await _wait(lambda: abs(mixer.values["line/ch1/volume"] - POS_M40) < 2e-3)

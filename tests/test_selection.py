@@ -63,7 +63,7 @@ async def test_defaults_main_aux_mute_groups(
     assert hass.states.get("media_player.test_mixer_main") is not None
     assert hass.states.get("media_player.test_mixer_aux_7_sub") is not None
     assert hass.states.get("switch.test_mixer_mute_group_1") is not None
-    assert hass.states.get("number.test_mixer_ch_1_volume") is None
+    assert hass.states.get("number.test_mixer_ch_1_fader") is None
     assert hass.states.get("select.test_mixer_project") is not None
 
 
@@ -84,7 +84,7 @@ async def test_add_and_remove_categories(
     kinds = _kinds(hass, default_entry)
     assert {"line", "main", "aux"} <= kinds <= default_entry.runtime_data.kinds
     assert default_entry.runtime_data.kinds >= {"fxbus", "fxreturn", "sub", "filtergroup"}
-    assert hass.states.get("number.test_mixer_ch_1_volume") is not None
+    assert hass.states.get("number.test_mixer_ch_1_fader") is not None
 
     await _set_options(
         hass,

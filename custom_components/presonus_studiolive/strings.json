@@ -115,7 +115,7 @@
   "services": {
     "fade": {
       "name": "Fade",
-      "description": "Fade a bus or fader to a level over time. A volume change, mute or new fade on the same channel stops it.",
+      "description": "Fade a bus or fader to a level over time. A fader change, mute or new fade on the same channel stops it.",
       "fields": {
         "volume_db": {
           "name": "Level",
