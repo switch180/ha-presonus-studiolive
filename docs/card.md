@@ -4,10 +4,13 @@ The **StudioLive Mixer** card shows a vertical fader, a dB readout, live level m
 
 ## How it's installed
 
-Nothing to install by hand. The integration adds the card to your dashboard resources (**Settings → Dashboards → ⋮ → Resources** lists `/presonus_studiolive/studiolive-mixer-card.js?v=<version>`), so it loads like any other custom card, also on a dashboard that is open while Home Assistant restarts.
+Nothing to install by hand. The integration copies the card to `www/presonus_studiolive/` in your configuration folder and adds it to your dashboard resources (**Settings → Dashboards → ⋮ → Resources** lists `/local/presonus_studiolive/studiolive-mixer-card.js?v=<version>`). Home Assistant serves `/local` from the very start of boot, so the card loads like any other custom card, also on a dashboard that is open while Home Assistant restarts.
+
+If your configuration had no `www` folder before, the first run uses `/presonus_studiolive/studiolive-mixer-card.js` and switches to `/local/…` after the next restart.
 
 - After an upgrade the resource gets the new version number in its URL, so browsers and the companion apps load the new card instead of a cached copy.
 - Deleting the integration removes the resource.
+- A resource at `/presonus_studiolive/studiolive-mixer-card.js` or `/local/presonus_studiolive/studiolive-mixer-card.js` is managed by the integration: it is updated to the current version, and extra copies are removed. So is the folder `www/presonus_studiolive/`; don't put your own files there.
 - If your dashboard resources are managed in YAML (`lovelace: resource_mode: yaml`), add it yourself:
 
   ```yaml

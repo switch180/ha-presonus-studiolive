@@ -189,7 +189,13 @@ async def async_remove_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) 
     """Deleting the integration also drops its Repairs issue."""
     ir.async_delete_issue(hass, DOMAIN, _issue_id(entry))
     hass.data.get(FIRST_FAILURE, {}).pop(entry.entry_id, None)
-    if not hass.config_entries.async_entries(DOMAIN):  # the last console is gone
+    # Ignored discoveries don't count; a disabled console does (it may be re-enabled).
+    remaining = [
+        e
+        for e in hass.config_entries.async_entries(DOMAIN, include_ignore=False)
+        if e.entry_id != entry.entry_id
+    ]
+    if not remaining:  # the last console is gone
         await async_unregister_card(hass)
 
 
