@@ -1,6 +1,6 @@
 # Mixer card
 
-The integration registers a **StudioLive Mixer** card automatically; no resource needs to be added. Add it from the dashboard card picker, or in YAML:
+The integration adds the **StudioLive Mixer** card to your dashboard resources automatically (**Settings → Dashboards → ⋮ → Resources** shows `/presonus_studiolive/studiolive-mixer-card.js`), so it loads like any other custom card, also when a dashboard is open while Home Assistant restarts. The resource is updated on upgrades and removed when you delete the integration. If your dashboard resources are managed in YAML, add it there as a `module`. Add it from the dashboard card picker, or in YAML:
 
 ```yaml
 type: custom:studiolive-mixer-card

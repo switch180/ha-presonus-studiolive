@@ -7,6 +7,7 @@
 - **The card's meters stay empty:** the console sends meters to the Home Assistant host over UDP. A firewall or a container network that blocks incoming UDP from the console stops them; faders and mutes still work.
 - **Signal and Clip sensors are unavailable, or players never show idle:** they come from the meters, so the same UDP path is needed. Without meters, bus players report *playing* while unmuted.
 - **A Repairs issue "… has been offline":** only with the **Report a long outage in Repairs** option. It follows the steps it lists and clears itself when the console reconnects.
+- **The mixer card shows "Configuration error":** reload the page. If it stays, check that **Settings → Dashboards → ⋮ → Resources** lists `/presonus_studiolive/studiolive-mixer-card.js` (the integration adds it; with YAML-managed resources add it yourself as a `module`).
 - **Preamp gain is unavailable:** that input's source is digital (network or USB), so the analog preamp isn't used.
 - **Diagnostics:** Settings → Devices & services → PreSonus StudioLive → ⋮ → Download diagnostics. The access code, serial and host are redacted.
 - **Debug logging:**
