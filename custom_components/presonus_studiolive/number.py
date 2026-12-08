@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
-from .const import MAX_DB, MIN_DB
+from .const import INPUT_KINDS, MAX_DB, MIN_DB
 from .entity import ChannelEntity, guarded, handle_errors, pin_entity_ids, wait_for_fade
 from .hub import Channel, StudioLiveHub
 
@@ -29,6 +29,11 @@ async def async_setup_entry(
     hub = entry.runtime_data
     entities: list[NumberEntity] = [FaderVolume(hub, ch) for ch in hub.all_channels()]
     entities += [PreampGain(hub, ch) for ch in hub.channels("line")]
+    entities += [
+        HighPass(hub, ch)
+        for ch in hub.all_channels()
+        if ch.kind in INPUT_KINDS and hub.client.get(f"{ch.path}/filter/hpf") is not None
+    ]
     if hub.sends:
         auxes = hub.channels("aux")
         entities += [SendLevel(hub, ch, aux) for ch in hub.channels("line") for aux in auxes]
@@ -49,7 +54,6 @@ class FaderVolume(ChannelEntity, NumberEntity):
 
     def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
         super().__init__(hub, channel, "volume", [f"{channel.path}/volume"])
-        self._attr_entity_registry_enabled_default = channel.kind != "filtergroup"
 
     @property
     def native_value(self) -> float | None:
@@ -147,4 +151,34 @@ class SendLevel(ChannelEntity, NumberEntity):
         await self.hub.client.set_send_level(
             self.channel.path, self.aux.number, db_to_position(value)
         )
+        self.async_write_ha_state()
+
+
+class HighPass(ChannelEntity, NumberEntity):
+    """High-pass filter cutoff in Hz; 0 = filter off."""
+
+    _what = "high-pass"
+    _attr_translation_key = "high_pass"
+    _attr_native_unit_of_measurement = "Hz"
+    _attr_native_min_value = 0
+    _attr_native_max_value = 1000
+    _attr_native_step = 1
+    _attr_mode = NumberMode.BOX
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_entity_registry_enabled_default = False
+
+    def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
+        super().__init__(hub, channel, "hpf", [f"{channel.path}/filter/hpf"])
+
+    @property
+    def native_value(self) -> float | None:
+        if self.hub.client.get_high_pass(self.channel.path) is None:
+            return None
+        hz = self.hub.client.get_high_pass_hz(self.channel.path)
+        return 0 if hz is None else round(hz)
+
+    @handle_errors
+    async def async_set_native_value(self, value: float) -> None:
+        hz = None if value < 1 else max(24.0, value)  # below the filter's range: off
+        await self.hub.client.set_high_pass_hz(self.channel.path, hz)
         self.async_write_ha_state()

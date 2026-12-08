@@ -29,6 +29,7 @@ async def async_setup_entry(
     entities: list[BinarySensorEntity] = [
         Connected(hub, "connected", []),
         SoloActive(hub, "solo_active", ["mastersection/anysolo"]),
+        Talkback(hub, "talkback", ["mastersection/talkpressed"]),
     ]
     for kind in BUS_KINDS:
         for ch in hub.channels(kind):
@@ -130,3 +131,14 @@ class ClipSensor(_BusDetectorSensor):
     def is_on(self) -> bool:
         detector = self.hub.detector(self.channel)
         return detector is not None and detector.clip
+
+
+class Talkback(StudioLiveEntity, BinarySensorEntity):
+    """On while the talkback button is pressed on the console. Read-only."""
+
+    _attr_translation_key = "talkback"
+    _legacy_name = "Talkback"
+
+    @property
+    def is_on(self) -> bool:
+        return self.hub.client.talkback_on

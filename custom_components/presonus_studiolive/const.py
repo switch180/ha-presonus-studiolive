@@ -67,6 +67,8 @@ CHANNEL_KINDS: Final[dict[str, str]] = {
     "main": "Main",
     "filtergroup": "DCA",
 }
+# Input channel kinds (Fat Channel, high-pass, routing, pan entities).
+INPUT_KINDS: Final = frozenset({"line", "return", "fxreturn", "talkback"})
 # Buses that get a media_player wrapper.
 BUS_KINDS: Final = ("main", "aux", "fxbus", "sub")
 

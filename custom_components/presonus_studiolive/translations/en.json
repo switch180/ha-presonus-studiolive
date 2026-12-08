@@ -34,6 +34,18 @@
           "host": "For example 10.0.1.42. Give the console a reserved IP address in your router.",
           "port": "UCNet control port (53000 unless you changed it)."
         }
+      },
+      "entities": {
+        "title": "What to create for {name}",
+        "description": "Main, the aux buses and the mute groups always get entities. Pick any other channel types you want; you can change this later under Configure.",
+        "data": {
+          "include_inputs": "Input channels (inputs, returns, talkback)",
+          "include_fx": "FX buses and FX returns",
+          "include_subgroups": "Subgroups",
+          "include_dcas": "DCA groups",
+          "send_entities": "Per-input sends to each aux mix (needs input channels; many entities, disabled by default)",
+          "signal_sensors": "Signal and clip sensors for each output bus"
+        }
       }
     },
     "error": {
@@ -163,6 +175,9 @@
       },
       "clip": {
         "name": "Clip"
+      },
+      "talkback": {
+        "name": "Talkback"
       }
     },
     "select": {
@@ -182,6 +197,27 @@
       },
       "offline_since": {
         "name": "Offline since"
+      },
+      "connection_state": {
+        "name": "Connection state",
+        "state": {
+          "connected": "Connected",
+          "connecting": "Connecting",
+          "disconnected": "Disconnected",
+          "closed": "Closed"
+        }
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "round_trip": {
+        "name": "Round trip"
+      },
+      "monitor_level": {
+        "name": "Monitor level"
+      },
+      "recorder": {
+        "name": "SD recorder"
       }
     }
   }

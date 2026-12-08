@@ -1,15 +1,23 @@
-"""Switches: mute, solo, mute groups, and optional send on/off."""
+"""Switches: mute, solo, mute groups, Fat Channel blocks, routing, and optional sends."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from aiostudiolive.client import MUTE_GROUPS, SOLO_KINDS
+from aiostudiolive.client import (
+    FAT_CHANNEL_BLOCKS,
+    MUTE_GROUPS,
+    ROUTABLE_KINDS,
+    SOLO_KINDS,
+    SUBGROUPS,
+)
 from homeassistant.components.switch import SwitchEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import StudioLiveConfigEntry
+from .const import INPUT_KINDS
 from .entity import ChannelEntity, StudioLiveEntity, handle_errors, pin_entity_ids
 from .hub import Channel, StudioLiveHub
 
@@ -30,6 +38,15 @@ async def async_setup_entry(
     if hub.sends:
         auxes = hub.channels("aux")
         entities += [SendEnabled(hub, ch, aux) for ch in hub.channels("line") for aux in auxes]
+    for ch in (c for c in channels if c.kind in INPUT_KINDS):
+        entities += [
+            FatChannelSwitch(hub, ch, block, sub)
+            for block, sub in FAT_CHANNEL_BLOCKS.items()
+            if hub.client.get(f"{ch.path}/{sub}") is not None
+        ]
+        if ch.kind in ROUTABLE_KINDS:
+            entities.append(RouteSwitch(hub, ch, None))
+            entities += [RouteSwitch(hub, ch, group) for group in SUBGROUPS]
     async_add_entities(pin_entity_ids("switch", entities))
 
 
@@ -146,3 +163,71 @@ class SendEnabled(ChannelEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.hub.client.set_send_enabled(self.channel.path, self.aux.number, False)
         self.async_write_ha_state()
+
+
+FAT_LABELS = {"gate": "gate", "comp": "compressor", "eq": "EQ", "limiter": "limiter"}
+
+
+class FatChannelSwitch(ChannelEntity, SwitchEntity):
+    """A Fat Channel block (gate, compressor, EQ, limiter) on or off."""
+
+    _attr_entity_registry_enabled_default = False
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_translation_key = "fat_channel"
+
+    def __init__(self, hub: StudioLiveHub, channel: Channel, block: str, sub: str) -> None:
+        self.block = block
+        self._what = FAT_LABELS.get(block, block)
+        super().__init__(hub, channel, f"fat_{block}", [f"{channel.path}/{sub}"])
+
+    @property
+    def is_on(self) -> bool:
+        return self.hub.client.is_fat_channel_on(self.channel.path, self.block)
+
+    @handle_errors
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.hub.client.set_fat_channel(self.channel.path, self.block, True)
+        self.async_write_ha_state()
+
+    @handle_errors
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.hub.client.set_fat_channel(self.channel.path, self.block, False)
+        self.async_write_ha_state()
+
+
+class RouteSwitch(ChannelEntity, SwitchEntity):
+    """Whether a channel is assigned to the main mix or to subgroup A-D."""
+
+    _attr_entity_registry_enabled_default = False
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_translation_key = "route"
+
+    def __init__(self, hub: StudioLiveHub, channel: Channel, group: str | None) -> None:
+        self.group = group
+        if group is None:
+            suffix, self._what, param = "route_main", "to main", "lr"
+        else:
+            index = SUBGROUPS.index(group) + 1
+            suffix, self._what, param = f"route_sub{index}", f"to subgroup {group}", f"sub{index}"
+        super().__init__(hub, channel, suffix, [f"{channel.path}/{param}"])
+
+    @property
+    def is_on(self) -> bool:
+        if self.group is None:
+            return self.hub.client.is_main_assigned(self.channel.path)
+        return self.hub.client.is_subgroup_assigned(self.channel.path, self.group)
+
+    async def _assign(self, on: bool) -> None:
+        if self.group is None:
+            await self.hub.client.set_main_assign(self.channel.path, on)
+        else:
+            await self.hub.client.set_subgroup_assign(self.channel.path, self.group, on)
+        self.async_write_ha_state()
+
+    @handle_errors
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._assign(True)
+
+    @handle_errors
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._assign(False)
