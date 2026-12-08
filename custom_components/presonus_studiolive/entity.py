@@ -82,14 +82,15 @@ class StudioLiveEntity(Entity):
 
     @property
     def legacy_name(self) -> str:
-        """The name entity IDs are made from (as up to v0.3, when all were on the console)."""
+        """The name entity IDs are made from: as up to v0.3 (all on the console), but fader IDs end
+        in _fader since v0.7.1."""
         if self._legacy_name is not None:
             return self._legacy_name
         name = self.name
         return name if isinstance(name, str) else ""
 
     def pin_entity_id(self, domain: str) -> None:
-        """Suggest the same entity ID as earlier versions made: '<console> <legacy name>'.
+        """Suggest a stable entity ID, '<console> <legacy name>' (as earlier versions made).
 
         This keeps entity IDs stable when the integration is removed and added again,
         whatever device or area an entity is on. An ID already in the registry wins.

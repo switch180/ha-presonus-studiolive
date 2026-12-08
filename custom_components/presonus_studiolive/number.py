@@ -51,6 +51,7 @@ class Fader(ChannelEntity, NumberEntity):
     _attr_mode = NumberMode.SLIDER
 
     _what = "fader"
+    # kept as "volume" on purpose: it is the icon key in icons.json, not shown anywhere
     _attr_translation_key = "volume"
 
     def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
