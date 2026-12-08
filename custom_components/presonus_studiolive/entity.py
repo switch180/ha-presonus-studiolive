@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import math
 from collections.abc import Awaitable, Callable, Coroutine
 from typing import Any, Concatenate
 
 from aiostudiolive import StudioLiveError
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity import Entity
 from homeassistant.util import slugify
 
@@ -52,6 +53,13 @@ def handle_errors[E: StudioLiveEntity, **P, R](
 
     @functools.wraps(func)
     async def wrapper(self: E, *args: P.args, **kwargs: P.kwargs) -> R:
+        # Our own input check: service schemas let NaN/inf through. Other ValueErrors are
+        # bugs and are raised (and logged) as they are.
+        for value in (*args, *kwargs.values()):
+            if isinstance(value, float) and not math.isfinite(value):
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="invalid_number"
+                )
         return await guarded(self.hub, func(self, *args, **kwargs))
 
     return wrapper

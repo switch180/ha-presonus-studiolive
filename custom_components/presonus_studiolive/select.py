@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from aiostudiolive import StudioLiveError
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
@@ -15,11 +14,10 @@ from . import StudioLiveConfigEntry
 from .const import DOMAIN
 from .entity import StudioLiveEntity, handle_errors, pin_entity_ids
 from .hub import StudioLiveHub
+from .presets import PROJECT_PATH, SCENE_PATH, list_projects, list_scenes, project_folder
 
 _LOGGER = logging.getLogger(__name__)
 
-PROJECT_PATH = "presets/loaded_project_name"
-SCENE_PATH = "presets/loaded_scene_name"
 
 # Writes go straight to the console over one connection; don't serialise them.
 PARALLEL_UPDATES = 0
@@ -32,27 +30,6 @@ async def async_setup_entry(
 ) -> None:
     hub = entry.runtime_data
     async_add_entities(pin_entity_ids("select", [ProjectSelect(hub), SceneSelect(hub)]))
-
-
-def _is_placeholder(title: str, name: str) -> bool:
-    """Empty preset slots are listed as '* Empty Location *'."""
-    return "empty location" in f"{title} {name}".strip("* ").lower()
-
-
-async def _list(hub: StudioLiveHub, path: str) -> dict[str, str]:
-    """Return {title: file name} for a preset folder, without empty slots."""
-    try:
-        files = await hub.client.list_files(path)
-    except StudioLiveError, TimeoutError, ValueError:
-        _LOGGER.debug("Could not list %s", path)
-        return {}
-    out: dict[str, str] = {}
-    for f in files:
-        name = str(f.get("name", ""))
-        title = str(f.get("title") or name)
-        if name and not _is_placeholder(title, name):
-            out[title] = name
-    return out
 
 
 class _PresetSelect(StudioLiveEntity, SelectEntity):
@@ -119,8 +96,8 @@ class ProjectSelect(_PresetSelect):
         super().__init__(hub, "project", PROJECT_PATH)
 
     async def _refresh(self) -> None:
-        if self.hub.client.connected:
-            self._files = await _list(self.hub, "presets/proj")
+        if self.hub.client.connected and (files := await list_projects(self.hub)) is not None:
+            self._files = files
 
     @handle_errors
     async def async_select_option(self, option: str) -> None:
@@ -143,8 +120,12 @@ class SceneSelect(_PresetSelect):
             self._files = {}
             return
         if str(project) != self._project and self.hub.client.connected:
-            folder = str(project) if "." in str(project) else f"{project}.proj"
-            self._files = await _list(self.hub, f"presets/proj/{folder}")
+            folder = project_folder(project)
+            assert folder is not None
+            files = await list_scenes(self.hub, folder)
+            if files is None:
+                return  # couldn't ask the console: try again on the next refresh
+            self._files = files
             self._project, self._folder = str(project), folder
 
     @handle_errors

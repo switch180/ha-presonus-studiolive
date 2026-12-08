@@ -26,6 +26,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
 )
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.typing import DiscoveryInfoType
 
 from .const import (
@@ -37,6 +38,7 @@ from .const import (
     CONF_MAX_DB,
     CONF_OUTAGE_REPAIR,
     CONF_POWER_MUTE,
+    CONF_SCENE_ENTITIES,
     CONF_SEND_ENTITIES,
     CONF_SIGNAL_DBFS,
     CONF_SIGNAL_OFF_HOLD,
@@ -49,6 +51,7 @@ from .const import (
     DEFAULT_MAX_DB,
     DEFAULT_PORT,
     DEFAULT_POWER_MUTE,
+    DEFAULT_SCENE_ENTITIES,
     DEFAULT_SIGNAL_DBFS,
     DEFAULT_SIGNAL_OFF_HOLD,
     DEFAULT_SIGNAL_ON_DELAY,
@@ -67,14 +70,20 @@ class NoSerial(Exception):
 
 
 async def _probe(host: str, port: int) -> tuple[str, str]:
-    """Connect once; return (serial, title)."""
+    """Connect once; return (serial, title). See _probe_details for the model too."""
+    serial, title, _model = await _probe_details(host, port)
+    return serial, title
+
+
+async def _probe_details(host: str, port: int) -> tuple[str, str, str]:
+    """Connect once; return (serial, title, model)."""
     client = StudioLiveClient(host, port, client_name="Home Assistant", auto_reconnect=False)
     try:
         await client.connect(timeout=10)
         if not client.serial:
             raise NoSerial
         title = client.get("global/devicename") or client.model or "StudioLive"
-        return client.serial, str(title)
+        return client.serial, str(title), str(client.model or "StudioLive")
     finally:
         await client.close()
 
@@ -203,6 +212,25 @@ class StudioLiveConfigFlow(ConfigFlow, domain=DOMAIN):
             errors["base"] = error or "unknown"
         return self.async_show_form(step_id="manual", data_schema=_schema(), errors=errors)
 
+    async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
+        """A device with PreSonus's MAC prefix was seen on the network.
+
+        This also works before any console is set up (the UDP announcements are only
+        listened to once the integration is loaded). Other PreSonus devices share the
+        prefix, so ask the device for its serial first.
+        """
+        host = discovery_info.ip
+        self._async_abort_entries_match({CONF_HOST: host})  # known console: no probe
+        try:
+            serial, title, model = await _probe_details(host, DEFAULT_PORT)
+        except CannotConnect, NoSerial, TimeoutError, OSError:
+            return self.async_abort(reason="not_studiolive")
+        await self.async_set_unique_id(serial)
+        self._abort_if_unique_id_configured(updates={CONF_HOST: host})
+        self._discovered = DiscoveredDevice(host=host, model=model, serial=serial, name=title)
+        self.context["title_placeholders"] = {"name": title}
+        return await self.async_step_discovery_confirm()
+
     async def async_step_integration_discovery(
         self, discovery_info: DiscoveryInfoType
     ) -> ConfigFlowResult:
@@ -330,6 +358,10 @@ class StudioLiveOptionsFlow(OptionsFlow):
                     ): bool,
                     vol.Optional(
                         CONF_OUTAGE_REPAIR, default=opts.get(CONF_OUTAGE_REPAIR, False)
+                    ): bool,
+                    vol.Optional(
+                        CONF_SCENE_ENTITIES,
+                        default=opts.get(CONF_SCENE_ENTITIES, DEFAULT_SCENE_ENTITIES),
                     ): bool,
                     vol.Required(SECTION_CHANNELS): section(channels, {"collapsed": False}),
                     vol.Required(SECTION_METERS): section(meters, {"collapsed": True}),

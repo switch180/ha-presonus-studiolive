@@ -235,6 +235,10 @@
   "select.test_mixer_project",
   true
  ],
+ "TEST0001_recall": [
+  "event.test_mixer_recall",
+  true
+ ],
  "TEST0001_recorder": [
   "sensor.test_mixer_sd_recorder",
   true

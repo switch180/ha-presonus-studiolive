@@ -9,7 +9,6 @@ from typing import Any
 
 import voluptuous as vol
 from aiostudiolive import CannotConnect, StudioLiveClient
-from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
@@ -23,6 +22,7 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
+from .card import async_register_card, async_unregister_card
 from .const import (
     CARD_URL,
     CONF_OUTAGE_REPAIR,
@@ -51,8 +51,10 @@ _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
+    Platform.EVENT,
     Platform.MEDIA_PLAYER,
     Platform.NUMBER,
+    Platform.SCENE,
     Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
@@ -84,11 +86,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.data[YAML_SETTINGS] = config.get(DOMAIN) or {CONF_TURN_ON_DEFAULT_DB: DEFAULT_TURN_ON_DB}
     card = Path(__file__).parent / "frontend" / "studiolive-mixer-card.js"
     await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(card), True)])
-    if "frontend" in hass.config.components:
-        # The version in the URL makes browsers (and the frontend's service worker) fetch the
-        # new card after an update instead of a cached copy.
-        integration = await async_get_integration(hass, DOMAIN)
-        add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}")
+    integration = await async_get_integration(hass, DOMAIN)
+    await async_register_card(hass, str(integration.version))
     async_register_websocket(hass)
     async_setup_services(hass)
     async_start_discovery(hass)
@@ -122,6 +121,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
             translation_placeholders={"host": entry.data[CONF_HOST]},
         )
 
+    # again here (idempotent), so removing and re-adding a console in one session restores
+    # the card's resource and copy without a restart
+    integration = await async_get_integration(hass, DOMAIN)
+    await async_register_card(hass, str(integration.version), inject=False)
     hub = StudioLiveHub(
         client,
         entry.unique_id or client.serial or entry.entry_id,
@@ -153,8 +156,45 @@ async def async_setup_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) -
         hub.stop()
         await client.close()
         raise
+    _async_reload_on_layout_change(hass, entry, hub)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+LAYOUT_SETTLE_SECONDS = 2.0
+
+
+@callback
+def _async_reload_on_layout_change(
+    hass: HomeAssistant, entry: StudioLiveConfigEntry, hub: StudioLiveHub
+) -> None:
+    """Reload the entry when a stereo link or the channel layout changes on the console."""
+    layout = hub.layout_signature()
+    pending: list[CALLBACK_TYPE] = []
+
+    @callback
+    def _check(_now: Any = None) -> None:
+        pending.clear()
+        if hub.client.connected and hub.layout_signature() != layout:
+            _LOGGER.info("The console's channel layout changed; reloading %s", entry.title)
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    @callback
+    def _changed() -> None:
+        # links arrive one side at a time; wait for the console to settle
+        while pending:
+            pending.pop()()
+        pending.append(async_call_later(hass, LAYOUT_SETTLE_SECONDS, _check))
+
+    entry.async_on_unload(hub.listen(hub.layout_paths(), _changed))
+    entry.async_on_unload(hub.listen(None, _changed))
+
+    @callback
+    def _cancel() -> None:
+        while pending:
+            pending.pop()()
+
+    entry.async_on_unload(_cancel)
 
 
 def _issue_id(entry: StudioLiveConfigEntry) -> str:
@@ -192,6 +232,14 @@ async def async_remove_entry(hass: HomeAssistant, entry: StudioLiveConfigEntry) 
     """Deleting the integration also drops its Repairs issue."""
     ir.async_delete_issue(hass, DOMAIN, _issue_id(entry))
     hass.data.get(FIRST_FAILURE, {}).pop(entry.entry_id, None)
+    # Ignored discoveries don't count; a disabled console does (it may be re-enabled).
+    remaining = [
+        e
+        for e in hass.config_entries.async_entries(DOMAIN, include_ignore=False)
+        if e.entry_id != entry.entry_id
+    ]
+    if not remaining:  # the last console is gone
+        await async_unregister_card(hass)
 
 
 def _async_track_outage(

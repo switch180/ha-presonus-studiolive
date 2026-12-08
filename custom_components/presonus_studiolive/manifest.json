@@ -2,7 +2,8 @@
   "domain": "presonus_studiolive",
   "name": "PreSonus StudioLive",
   "after_dependencies": [
-    "frontend"
+    "frontend",
+    "lovelace"
   ],
   "codeowners": [
     "@switch180"
@@ -10,6 +11,11 @@
   "config_flow": true,
   "dependencies": [
     "http"
+  ],
+  "dhcp": [
+    {
+      "macaddress": "000A92*"
+    }
   ],
   "documentation": "https://switch180.github.io/ha-presonus-studiolive/",
   "integration_type": "device",
@@ -19,7 +25,7 @@
     "aiostudiolive"
   ],
   "requirements": [
-    "aiostudiolive==0.3.0"
+    "aiostudiolive==0.3.1"
   ],
   "version": "0.0.0"
 }

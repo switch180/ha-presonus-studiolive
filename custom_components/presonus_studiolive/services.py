@@ -15,6 +15,21 @@ from homeassistant.helpers import entity_platform, service
 from .const import DOMAIN, MAX_DB, MIN_DB
 
 SERVICE_FADE = "fade"
+SERVICE_RECALL_SCENE = "recall_scene"
+ATTR_PROJECT = "project"
+ATTR_SCENE = "scene"
+ATTR_CONFIG_ENTRY = "config_entry_id"
+
+RECALL_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            vol.Optional(ATTR_CONFIG_ENTRY): cv.string,
+            vol.Optional(ATTR_PROJECT): vol.All(cv.string, vol.Length(min=1, max=128)),
+            vol.Optional(ATTR_SCENE): vol.All(cv.string, vol.Length(min=1, max=128)),
+        }
+    ),
+    cv.has_at_least_one_key(ATTR_PROJECT, ATTR_SCENE),
+)
 WS_SET_FADER = f"{DOMAIN}/set_fader"
 ATTR_VOLUME_DB = "volume_db"
 ATTR_DURATION = "duration"
@@ -56,6 +71,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
         await service.entity_service_call(hass, _fadeable, "async_fade", call)
 
     hass.services.async_register(DOMAIN, SERVICE_FADE, _fade, schema=FADE_SCHEMA)
+
+    async def _recall(call: ServiceCall) -> None:
+        await async_recall_scene(hass, call.data)
+
+    hass.services.async_register(DOMAIN, SERVICE_RECALL_SCENE, _recall, schema=RECALL_SCHEMA)
     websocket_api.async_register_command(hass, ws_set_fader)
 
 
@@ -90,3 +110,46 @@ async def ws_set_fader(
         connection.send_error(msg["id"], websocket_api.ERR_HOME_ASSISTANT_ERROR, str(err))
         return
     connection.send_result(msg["id"])
+
+
+def _invalid(key: str, **placeholders: str) -> ServiceValidationError:
+    return ServiceValidationError(
+        translation_domain=DOMAIN, translation_key=key, translation_placeholders=placeholders
+    )
+
+
+def _listed(files: dict[str, str] | None) -> dict[str, str]:
+    """A preset list, or a connection error (not "unknown scene") when it couldn't be read."""
+    if files is None:
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="list_failed")
+    return files
+
+
+async def async_recall_scene(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    """Recall a project and/or a scene by title or file name."""
+    from .entity import guarded
+    from .presets import PROJECT_PATH, find, list_projects, list_scenes, project_folder
+
+    entries = [
+        e
+        for e in hass.config_entries.async_loaded_entries(DOMAIN)
+        if ATTR_CONFIG_ENTRY not in data or e.entry_id == data[ATTR_CONFIG_ENTRY]
+    ]
+    if len(entries) != 1:
+        raise _invalid("choose_console")
+    hub = entries[0].runtime_data
+    if ATTR_PROJECT in data:
+        folder = find(_listed(await guarded(hub, list_projects(hub))), data[ATTR_PROJECT])
+        if folder is None:
+            raise _invalid("unknown_project", project=data[ATTR_PROJECT])
+    else:
+        folder = project_folder(hub.client.get(PROJECT_PATH))
+        if folder is None:
+            raise _invalid("no_project")
+    if ATTR_SCENE not in data:
+        await guarded(hub, hub.client.recall_project(folder))
+        return
+    scene = find(_listed(await guarded(hub, list_scenes(hub, folder))), data[ATTR_SCENE])
+    if scene is None:
+        raise _invalid("unknown_scene", scene=data[ATTR_SCENE])
+    await guarded(hub, hub.client.recall_project(folder, scene))
