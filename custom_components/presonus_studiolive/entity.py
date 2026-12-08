@@ -75,6 +75,7 @@ class StudioLiveEntity(Entity):
         self.hub = hub
         self._paths = paths
         self._attr_unique_id = f"{hub.serial}_{key}"
+        hub.created_uids.add(self._attr_unique_id)
         self._attr_device_info = hub.console_device_info()
 
     # English name for entity IDs when the shown name comes from a translation
