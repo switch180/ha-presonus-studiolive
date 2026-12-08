@@ -1,0 +1,133 @@
+"""Scene entities, the Recall event entity, recall_scene and auto-reload on layout changes."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator
+
+import pytest
+from aiostudiolive import protocol as p
+from aiostudiolive.testing import FakeMixer
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.presonus_studiolive.const import CONF_SCENE_ENTITIES, DOMAIN
+
+SCENE1 = "scene.test_mixer_scene_scene_1"
+
+
+async def _wait(cond, timeout: float = 3.0) -> None:  # type: ignore[no-untyped-def]
+    async with asyncio.timeout(timeout):
+        while not cond():
+            await asyncio.sleep(0.01)
+
+
+@pytest.fixture
+async def mixer() -> AsyncIterator[FakeMixer]:
+    m = FakeMixer()
+    m.files["presets/proj"].append({"name": "proj2.proj", "title": "Project 2"})
+    m.files["presets/proj/proj2.proj"] = [
+        {"name": "a.scn", "title": "Show A"},
+        {"name": "b.scn", "title": "Show B"},
+        {"name": "e.scn", "title": "* Empty Location *"},
+    ]
+    await m.start()
+    yield m
+    await m.stop()
+
+
+def _recalled(mixer: FakeMixer, needle: bytes) -> bool:
+    return any(pk.code == "JM" and needle in pk.payload for pk in mixer.received)
+
+
+async def test_scene_entities_follow_the_project(
+    hass: HomeAssistant, entry: MockConfigEntry, mixer: FakeMixer
+) -> None:
+    assert hass.states.get(SCENE1) is not None
+    assert hass.states.get(SCENE1).attributes["friendly_name"] == "Scene 1"
+    await hass.services.async_call("scene", "turn_on", {"entity_id": SCENE1}, blocking=True)
+    await _wait(lambda: _recalled(mixer, b"proj1.proj/scene1.scn"))
+    # the console loads another project: its scenes replace the old ones (no empty slots)
+    await mixer.broadcast("PS", p.encode_ps("presets/loaded_project_name", "proj2"))
+    await _wait(lambda: hass.states.get("scene.test_mixer_scene_show_a") is not None)
+    assert hass.states.get("scene.test_mixer_scene_show_b") is not None
+    reg = er.async_get(hass)
+    await _wait(lambda: reg.async_get(SCENE1) is None)
+    titles = {
+        s.attributes["friendly_name"]
+        for s in hass.states.async_all("scene")
+        if s.state != "unavailable"
+    }
+    assert titles == {"Show A", "Show B"}
+
+
+async def test_scene_option_off_removes_them(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    assert hass.states.get(SCENE1) is not None
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_SCENE_ENTITIES: False}
+    )
+    await hass.async_block_till_done()
+    assert er.async_get(hass).async_get(SCENE1) is None
+
+
+async def test_recall_event(hass: HomeAssistant, entry: MockConfigEntry, mixer: FakeMixer) -> None:
+    ev = "event.test_mixer_recall"
+    assert hass.states.get(ev).state == "unknown"
+    await mixer.broadcast("PS", p.encode_ps("presets/loaded_project_name", "proj2"))
+    await _wait(lambda: hass.states.get(ev).attributes.get("event_type") == "project_recalled")
+    # the console sends the scene's title and file name together
+    await mixer.broadcast("PS", p.encode_ps("presets/loaded_scene_title", "Show B"))
+    await mixer.broadcast("PS", p.encode_ps("presets/loaded_scene_name", "b"))
+    await _wait(lambda: hass.states.get(ev).attributes.get("event_type") == "scene_recalled")
+    assert hass.states.get(ev).attributes["scene"] == "Show B"
+
+
+async def test_recall_scene_action(
+    hass: HomeAssistant, entry: MockConfigEntry, mixer: FakeMixer
+) -> None:
+    await hass.services.async_call(
+        DOMAIN, "recall_scene", {"project": "Project 2", "scene": "show b"}, blocking=True
+    )
+    await _wait(lambda: _recalled(mixer, b"proj2.proj/b.scn"))
+    await hass.services.async_call(DOMAIN, "recall_scene", {"project": "proj2"}, blocking=True)
+    await hass.services.async_call(DOMAIN, "recall_scene", {"scene": "Scene 1"}, blocking=True)
+    await _wait(lambda: _recalled(mixer, b"proj1.proj/scene1.scn"))
+    for data, key in (
+        ({"project": "Nope"}, "unknown_project"),
+        ({"project": "Project 2", "scene": "Nope"}, "unknown_scene"),
+        ({"scene": "Scene 1", "config_entry_id": "missing"}, "choose_console"),
+    ):
+        with pytest.raises(ServiceValidationError) as exc:
+            await hass.services.async_call(DOMAIN, "recall_scene", data, blocking=True)
+        assert exc.value.translation_key == key
+    with pytest.raises(Exception):  # noqa: B017, PT011 - schema: needs project or scene
+        await hass.services.async_call(DOMAIN, "recall_scene", {}, blocking=True)
+
+
+async def test_reload_when_a_link_changes(
+    hass: HomeAssistant, entry: MockConfigEntry, mixer: FakeMixer
+) -> None:
+    from unittest.mock import patch
+
+    with (
+        patch.object(hass.config_entries, "async_schedule_reload") as reload,
+        patch("custom_components.presonus_studiolive.LAYOUT_SETTLE_SECONDS", 0.1),
+    ):
+        # a change that doesn't touch the layout: no reload
+        await mixer.apply("aux/ch7/volume", 0.4, exclude=None)
+        await asyncio.sleep(0.3)
+        reload.assert_not_called()
+    # settle time is read when the change arrives; patch the module constant for the rest
+    import custom_components.presonus_studiolive as integ
+
+    old = integ.LAYOUT_SETTLE_SECONDS
+    integ.LAYOUT_SETTLE_SECONDS = 0.1
+    try:
+        with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+            await mixer.apply("aux/ch5/link", 0.0, exclude=None)  # unlink Aux 5/6
+            await _wait(lambda: reload.called)
+            reload.assert_called_once_with(entry.entry_id)
+    finally:
+        integ.LAYOUT_SETTLE_SECONDS = old

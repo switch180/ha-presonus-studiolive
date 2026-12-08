@@ -22,6 +22,8 @@ By default you get Main, the aux buses, the mute groups and the console-wide ent
 | `number` / `switch` … send | input × aux | Only when the **Per-input send entities** option is on |
 | `select` Project / Scene | console | Recalls a project, or a scene in the loaded project. The scene list follows the project loaded on the console; empty slots aren't listed. With no project loaded, Scene has no options and recalling one says so. |
 | `sensor` Loaded project / scene | console | |
+| `scene` (one per console scene) | scenes of the project loaded on the console | Activating one recalls that scene. Named like the scene, so it shows in the scene picker and works with Assist ("activate Show A"). They follow the console: other project loaded, scenes stored, renamed or deleted (checked on every project change, reconnect and every 10 minutes). Option **Create scene entities**, on by default. |
+| `event` Recall | console | Fires `project_recalled` or `scene_recalled` (attributes `project`, `scene`) when a project or scene is recalled, at the console or from Home Assistant. Use it as an automation trigger. |
 | `binary_sensor` Connection | console | Diagnostic. Attributes: `since` (when the link last came up or went down), `outages` (recent outage count), `last_error` (why the last outage happened: *Console not answering (network OK)*, *Unreachable*, *Connection refused*, *Connection closed by the console*), `reconnect_attempts`, `last_seen` (last message from the console). The last two aren't recorded in history. |
 | `sensor` Offline since | console | Diagnostic timestamp: when the console went offline; unknown while connected. Always available, so a dashboard can show "offline since 19:24". |
 | `binary_sensor` … Signal / Clip | each output bus | Only with the **Signal and clip sensors** option; see below |
@@ -107,6 +109,23 @@ data:
 - On a media player the target is limited to **Max level at 100%**; on a `number` fader it isn't.
 - The fade runs in the background, so the automation goes on at once. Add `wait: true` to wait for it to finish.
 - Changing the same channel's volume (slider, up/down, the `number`), muting it, or starting another fade on it stops a running fade. On a linked pair, either side counts.
+
+## Action: `presonus_studiolive.recall_scene`
+
+Recalls a project and/or a scene by title or file name (case doesn't matter):
+
+```yaml
+action: presonus_studiolive.recall_scene
+data:
+  project: Sunday service   # optional: without it, the loaded project
+  scene: Band               # optional: without it, the project is recalled
+```
+
+With more than one console, add `config_entry_id`. An unknown project or scene gives a clear error in the automation trace.
+
+## Layout changes
+
+When you link or unlink a stereo pair, or the console's channel layout changes, the integration reloads itself a couple of seconds later, so the media players and devices match the console without a manual reload.
 
 ## Errors in automations
 

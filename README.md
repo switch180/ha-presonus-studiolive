@@ -19,7 +19,8 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 - **Fat Channel** gate/compressor/EQ/limiter on/off, **high-pass** filter and **routing** to main and subgroups for inputs; read-only **pan**, send pan, **talkback**, **monitor level** and **SD recorder** status; firmware and round-trip diagnostics.
 - **Preamp gain** for analog inputs (disabled by default; unavailable when the input source is digital).
 - **Per-input send levels and send on/off** to each aux mix (an option, off by default).
-- **Project and scene recall** (select), plus loaded project and scene sensors and a connection sensor.
+- **Scenes:** a Home Assistant scene for each console scene (works with Assist and the scene picker), project/scene selects, a `recall_scene` action, and a **Recall** event when a project or scene is recalled at the console.
+- **Follows the console:** reloads itself when a stereo link or the channel layout changes.
 - **Connection status without notifications:** a Connection sensor with `since`, an **Offline since** timestamp sensor, clear log lines, and optionally a Repairs issue after a long outage.
 - **`presonus_studiolive.fade`** action: fade a bus or fader to a level in dB over a time, in the background. A manual change stops it.
 - **StudioLive mixer card**: vertical faders with dB readout (the full range up to +10 dB, whatever the volume cap), live level meters, mute buttons and linked-pair labels. It is bundled and registered automatically.

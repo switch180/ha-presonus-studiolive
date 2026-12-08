@@ -29,7 +29,11 @@ class RecallEvent(StudioLiveEntity, EventEntity):
 
     def __init__(self, hub: StudioLiveHub) -> None:
         super().__init__(hub, "recall", [])
-        self._seen = (hub.client.loaded_project, hub.client.loaded_scene)
+        self._seen = self._loaded()
+
+    def _loaded(self) -> tuple[object, object]:
+        # compare file names (titles can stay the same across projects)
+        return self.hub.client.get(PROJECT_PATH), self.hub.client.get(SCENE_PATH)
 
     async def async_added_to_hass(self) -> None:
         # no generic state writes: this entity only changes when it fires
@@ -37,13 +41,14 @@ class RecallEvent(StudioLiveEntity, EventEntity):
 
     @callback
     def _changed(self) -> None:
-        project, scene = self.hub.client.loaded_project, self.hub.client.loaded_scene
+        project_file, scene_file = self._loaded()
         before_project, before_scene = self._seen
-        self._seen = (project, scene)
-        if project and project != before_project:
-            self._trigger_event("project_recalled", {"project": project, "scene": scene})
-        elif scene and scene != before_scene:
-            self._trigger_event("scene_recalled", {"project": project, "scene": scene})
+        self._seen = (project_file, scene_file)
+        data = {"project": self.hub.client.loaded_project, "scene": self.hub.client.loaded_scene}
+        if project_file and project_file != before_project:
+            self._trigger_event("project_recalled", data)
+        elif scene_file and scene_file != before_scene:
+            self._trigger_event("scene_recalled", data)
         else:
             return
         self.async_write_ha_state()

@@ -125,12 +125,12 @@ class SceneManager:
 class ConsoleScene(StudioLiveEntity, Scene):
     """Recalls one console scene. Named like the scene, so Assist can activate it."""
 
-    _attr_has_entity_name = False
-
     def __init__(self, hub: StudioLiveHub, folder: str, file: str, title: str) -> None:
         self.folder, self.file = folder, file
         super().__init__(hub, self.key(folder, file), [])
         self._attr_name = title
+        # no device: the scene's own name is what the scene picker and Assist show
+        self._attr_device_info = None
 
     @staticmethod
     def key(folder: str, file: str) -> str:
