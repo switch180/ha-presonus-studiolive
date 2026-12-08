@@ -153,6 +153,9 @@ async def test_recorder_warnings_update_but_times_do_not_write(
     for t in ("00:00:01", "00:00:02", "00:00:03"):
         await mixer.broadcast("PS", p.encode_ps("sdrecorder/transport/currentRecordTime", t))
         await asyncio.sleep(0.1)
+    client = enabled.runtime_data.client
+    await _wait(lambda: client.get("sdrecorder/transport/currentRecordTime") == "00:00:03")
+    await asyncio.sleep(0.1)  # past the state-write coalescing window
     assert writes == []
 
 
@@ -219,3 +222,13 @@ async def test_dca_enabled_only_when_named(hass: HomeAssistant, mixer: FakeMixer
     assert reg.async_get(_eid(hass, "switch", "filtergroup_2_mute")).disabled_by is not None
     await hass.config_entries.async_unload(e.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_partial_routing(hass: HomeAssistant, enabled: MockConfigEntry) -> None:
+    """Talkback can go to main but has no subgroup assigns on this console."""
+    reg = er.async_get(hass)
+    assert reg.async_get_entity_id("switch", DOMAIN, "TEST0001_talkback_1_route_main")
+    for n in range(1, 5):
+        assert (
+            reg.async_get_entity_id("switch", DOMAIN, f"TEST0001_talkback_1_route_sub{n}") is None
+        )
