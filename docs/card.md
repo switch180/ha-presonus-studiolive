@@ -16,7 +16,7 @@ If your configuration had no `www` folder before, the first run uses `/presonus_
   ```yaml
   lovelace:
     resources:
-      - url: /local/presonus_studiolive/studiolive-mixer-card.js?v=0.7.0
+      - url: /local/presonus_studiolive/studiolive-mixer-card.js?v=<version>
         type: module
   ```
 

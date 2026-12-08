@@ -1,6 +1,6 @@
 # Entities
 
-Names come from the channel names on the console. A bus's entities are named after its device, for example **Monitors** (the media player), **Monitors Aux 5 fader**, **Sub Fader**, **Sub Mute**; input channels keep the console's names, for example **StudioLive 24R Ch 3 Vocal fader**.
+Names come from the channel names on the console. A bus's entities are named after its device, for example **Monitors** (the media player), **Monitors Aux 5 fader**, **Sub Fader**, **Sub Mute**; input channels keep the console's names, for example **StudioLive 24R Ch 3 Vocal fader**. Fader entity IDs end in `_fader`.
 
 ## Devices
 
@@ -80,7 +80,7 @@ Playing and idle come from the same detector as the bus's **Signal** sensor, wit
 - **Turn off:** mutes the bus (both sides of a linked pair).
 - **Turn on:** unmutes it. If the fader is at −∞, it also goes back to the last level Home Assistant saw for that bus. If none is known, it goes to the YAML setting `turn_on_default_db` (−40 dB unless set; see [Advanced YAML settings](install.md#advanced-yaml-settings)), never above **Max level at 100%**. A fader above −∞ isn't touched.
 
-With the option off, bus media players are always `on`, as before v0.5.
+With the option off, bus media players are always `on`.
 
 ## Signal and clip sensors
 
