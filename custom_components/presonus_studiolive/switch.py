@@ -54,6 +54,7 @@ async def async_setup_entry(
                 if hub.client.get(f"{ch.path}/sub{i}") is not None
             ]
     async_add_entities(pin_entity_ids("switch", entities))
+    entry.runtime_data.platforms_ready.add("switch")
 
 
 class MuteSwitch(ChannelEntity, SwitchEntity):

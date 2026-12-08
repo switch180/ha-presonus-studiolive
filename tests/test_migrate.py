@@ -217,3 +217,59 @@ async def test_deleted_fader_fixed_for_every_kind(hass: HomeAssistant, kind: str
     _fix_deleted_fader_ids(hass, "TEST0001")
     [item] = reg.deleted_entities.values()
     assert item.entity_id == f"number.test_mixer_{kind}_1_fader"
+
+
+async def test_failed_platform_not_pruned(hass: HomeAssistant, mixer: FakeMixer) -> None:
+    """A platform whose setup raised made no entities; its registry entries must stay."""
+    reg = er.async_get(hass)
+    e = _entry(mixer, version=1, minor_version=3)
+    e.add_to_hass(hass)
+    live = reg.async_get_or_create(
+        "sensor", DOMAIN, "TEST0001_firmware", config_entry=e, suggested_object_id="fw"
+    ).entity_id
+    gone = reg.async_get_or_create(
+        "sensor", DOMAIN, "TEST0001_line_99_meter", config_entry=e, suggested_object_id="m99"
+    ).entity_id
+    stale_number = _old(reg, e, "TEST0001_line_99_volume", "test_mixer_ch_99_fader")
+    with patch(
+        "custom_components.presonus_studiolive.sensor.async_setup_entry",
+        side_effect=KeyError("firmware"),
+    ):
+        assert await hass.config_entries.async_setup(e.entry_id)
+        await hass.async_block_till_done()
+    assert reg.async_get(live) is not None
+    assert reg.async_get(gone) is not None
+    assert reg.async_get(stale_number) is None  # platforms that did set up still prune
+    await hass.config_entries.async_unload(e.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_user_disabled_entity_kept(hass: HomeAssistant, mixer: FakeMixer) -> None:
+    reg = er.async_get(hass)
+    e = _entry(mixer, version=1, minor_version=3)
+    e.add_to_hass(hass)
+    mute = reg.async_get_or_create(
+        "switch",
+        DOMAIN,
+        "TEST0001_line_1_mute",
+        config_entry=e,
+        suggested_object_id="test_mixer_ch_1_mute",
+        disabled_by=er.RegistryEntryDisabler.USER,
+    ).entity_id
+    assert await hass.config_entries.async_setup(e.entry_id)
+    await hass.async_block_till_done()
+    item = reg.async_get(mute)
+    assert item is not None and item.disabled_by is er.RegistryEntryDisabler.USER
+    await hass.config_entries.async_unload(e.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_deleted_rewrite_failure_logged(hass: HomeAssistant, caplog) -> None:  # type: ignore[no-untyped-def]
+    from custom_components.presonus_studiolive import _fix_deleted_fader_ids
+
+    with patch(
+        "custom_components.presonus_studiolive._rewrite_deleted_fader_ids",
+        side_effect=AttributeError("deleted_entities"),
+    ):
+        _fix_deleted_fader_ids(hass, "TEST0001")
+    assert "Could not update the IDs of removed faders" in caplog.text

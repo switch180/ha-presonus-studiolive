@@ -51,6 +51,7 @@ async def async_setup_entry(
                 continue  # represented by the odd (master) side
             entities.append(BusMediaPlayer(hub, ch, partner, step, max_db, power))
     async_add_entities(pin_entity_ids("media_player", entities))
+    entry.runtime_data.platforms_ready.add("media_player")
 
 
 class BusMediaPlayer(ChannelEntity, MediaPlayerEntity):

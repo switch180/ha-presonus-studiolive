@@ -146,7 +146,13 @@ def _fix_deleted_fader_ids(hass: HomeAssistant, serial: str) -> None:
     the integration removed) and gives an entity made again with the same unique ID its old
     entity ID back.
     """
-    reg = er.async_get(hass)
+    try:
+        _rewrite_deleted_fader_ids(er.async_get(hass), serial)
+    except Exception:  # registry internals; must never stop the setup
+        _LOGGER.warning("Could not update the IDs of removed faders", exc_info=True)
+
+
+def _rewrite_deleted_fader_ids(reg: er.EntityRegistry, serial: str) -> None:
     prefix = f"{serial}_"
     changed = False
     for key, item in list(reg.deleted_entities.items()):
@@ -172,15 +178,22 @@ def _async_remove_stale_entities(
     """Drop registry entries this setup didn't make: channels or features the console no
     longer has, and unique IDs of earlier versions. Scenes are kept up to date by scene.py.
 
-    Removed entries are remembered by the registry, so one that comes back later gets its
-    entity ID, name, area and enabled state back.
+    Only platforms whose setup finished are checked: Home Assistant logs a failed platform
+    setup without raising, and its entities must not be pruned for that.
+
+    Optional entities that depend on a state key (SD recorder, monitor level, talkback,
+    high-pass, routing) are pruned if the console doesn't report the key at one startup.
+    The registry remembers removed entries, so one that comes back later gets its entity
+    ID, name, area and enabled state back.
     """
     reg = er.async_get(hass)
     scenes = f"{hub.serial}_scene_"
     stale = [
         item.entity_id
         for item in er.async_entries_for_config_entry(reg, entry.entry_id)
-        if item.unique_id not in hub.created_uids and not item.unique_id.startswith(scenes)
+        if item.domain in hub.platforms_ready
+        and item.unique_id not in hub.created_uids
+        and not item.unique_id.startswith(scenes)
     ]
     for entity_id in stale:
         reg.async_remove(entity_id)
