@@ -18,6 +18,7 @@ from .hub import Channel, StudioLiveHub
 from .signal import detector_path
 
 PARALLEL_UPDATES = 0
+TALKBACK_PATH = "mastersection/talkpressed"
 
 
 async def async_setup_entry(
@@ -29,8 +30,9 @@ async def async_setup_entry(
     entities: list[BinarySensorEntity] = [
         Connected(hub, "connected", []),
         SoloActive(hub, "solo_active", ["mastersection/anysolo"]),
-        Talkback(hub, "talkback", ["mastersection/talkpressed"]),
     ]
+    if hub.client.get(TALKBACK_PATH) is not None:
+        entities.append(Talkback(hub, "talkback", [TALKBACK_PATH]))
     for kind in BUS_KINDS:
         for ch in hub.channels(kind):
             if hub.detector(ch) is not None:  # one per bus, with signal sensing on

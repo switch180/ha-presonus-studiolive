@@ -67,9 +67,6 @@
       "meter": {
         "default": "mdi:chart-bar"
       },
-      "connection_state": {
-        "default": "mdi:lan"
-      },
       "firmware": {
         "default": "mdi:chip"
       },

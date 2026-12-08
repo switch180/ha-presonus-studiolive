@@ -30,9 +30,9 @@ The console's serial number identifies it. If the console gets a new IP address,
 | Turning a bus off mutes it | on | Bus media players support on/off: off = muted, on = unmuted (and back from −∞). They report *off* while muted or at −∞, else *playing*/*idle*; see [Bus media player state](entities.md#bus-media-player-state). Turn it off for the old always-*on* state. |
 | Report a long outage in Repairs | off | Adds an issue under **Settings → Repairs** after 15 minutes without the console, with steps to check; it clears itself when the console is back. No notifications. |
 | Input channels | off | Faders, mutes, solos, preamp gain, meters, and (disabled until you enable them) Fat Channel blocks, high-pass, routing and pan for the inputs, returns and talkback |
-| FX buses and FX returns | off | Media players, faders and mutes for the FX buses, and the FX returns |
+| FX buses and FX returns | off | Media players, faders and mutes for the FX buses, and the FX returns (with their Fat Channel, high-pass, routing and pan entities, disabled until you enable them) |
 | Subgroups | off | Media players, faders and mutes for the subgroups |
-| DCA groups | off | DCA faders (in dB) and mutes, named as on the console |
+| DCA groups | off | DCA faders (in dB) and mutes, named as on the console; DCAs without a name on the console are created disabled |
 | Per-input send entities | off | Send level and send on/off for every input × aux mix (needs **Input channels**; disabled by default) |
 
 | Signal and clip sensors | off | Signal and Clip binary sensors per output bus, with their thresholds and timings (see [Entities](entities.md#signal-and-clip-sensors)) |

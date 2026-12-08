@@ -45,8 +45,14 @@ async def async_setup_entry(
             if hub.client.get(f"{ch.path}/{sub}") is not None
         ]
         if ch.kind in ROUTABLE_KINDS:
-            entities.append(RouteSwitch(hub, ch, None))
-            entities += [RouteSwitch(hub, ch, group) for group in SUBGROUPS]
+            # only routes the console reports for this channel
+            if hub.client.get(f"{ch.path}/lr") is not None:
+                entities.append(RouteSwitch(hub, ch, None))
+            entities += [
+                RouteSwitch(hub, ch, group)
+                for i, group in enumerate(SUBGROUPS, start=1)
+                if hub.client.get(f"{ch.path}/sub{i}") is not None
+            ]
     async_add_entities(pin_entity_ids("switch", entities))
 
 
@@ -57,6 +63,8 @@ class MuteSwitch(ChannelEntity, SwitchEntity):
 
     def __init__(self, hub: StudioLiveHub, channel: Channel) -> None:
         super().__init__(hub, channel, "mute", [f"{channel.path}/mute"])
+        if channel.kind == "filtergroup":  # DCAs named on the console only
+            self._attr_entity_registry_enabled_default = hub.custom_name(channel) is not None
 
     _what = "mute"
 

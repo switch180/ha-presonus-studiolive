@@ -283,3 +283,23 @@ async def test_setup_chooses_dcas(hass: HomeAssistant, mixer: FakeMixer) -> None
     await hass.async_block_till_done()
     assert "filtergroup" in entry.runtime_data.kinds
     assert "line" not in entry.runtime_data.kinds
+
+
+async def test_setup_signal_sensors_and_sends_without_inputs(
+    hass: HomeAssistant, mixer: FakeMixer
+) -> None:
+    from custom_components.presonus_studiolive.const import CONF_SIGNAL_SENSORS
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: "127.0.0.1", CONF_PORT: mixer.port}
+    )
+    result = await _finish(hass, result, {CONF_SIGNAL_SENSORS: True, CONF_SEND_ENTITIES: True})
+    entry = result["result"]
+    await hass.async_block_till_done()
+    assert entry.options[CONF_SIGNAL_SENSORS] is True
+    hub = entry.runtime_data
+    assert hub.sends is False  # sends need the input channels
+    assert hub.detector_cfg is not None

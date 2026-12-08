@@ -147,6 +147,9 @@
     },
     "no_project": {
       "message": "No project is loaded on the console, so there are no scenes to recall. Recall a project first."
+    },
+    "invalid_number": {
+      "message": "Enter a number."
     }
   },
   "selector": {
@@ -198,15 +201,6 @@
       "offline_since": {
         "name": "Offline since"
       },
-      "connection_state": {
-        "name": "Connection state",
-        "state": {
-          "connected": "Connected",
-          "connecting": "Connecting",
-          "disconnected": "Disconnected",
-          "closed": "Closed"
-        }
-      },
       "firmware": {
         "name": "Firmware"
       },
@@ -218,6 +212,22 @@
       },
       "recorder": {
         "name": "SD recorder"
+      },
+      "pan": {
+        "name": "Pan"
+      }
+    },
+    "switch": {
+      "fat_channel": {
+        "name": "Fat Channel"
+      },
+      "route": {
+        "name": "Routing"
+      }
+    },
+    "number": {
+      "high_pass": {
+        "name": "High-pass"
       }
     }
   }

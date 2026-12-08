@@ -25,18 +25,17 @@ By default you get Main, the aux buses, the mute groups and the console-wide ent
 | `binary_sensor` Connection | console | Diagnostic. Attributes: `since` (when the link last came up or went down), `outages` (recent outage count), `last_error` (why the last outage happened: *Console not answering (network OK)*, *Unreachable*, *Connection refused*, *Connection closed by the console*), `reconnect_attempts`, `last_seen` (last message from the console). The last two aren't recorded in history. |
 | `sensor` Offline since | console | Diagnostic timestamp: when the console went offline; unknown while connected. Always available, so a dashboard can show "offline since 19:24". |
 | `binary_sensor` … Signal / Clip | each output bus | Only with the **Signal and clip sensors** option; see below |
-| `switch` … gate / compressor / EQ / limiter | inputs (with **Input channels**) | Fat Channel blocks on/off. Disabled by default. |
-| `number` … high-pass | inputs (with **Input channels**) | High-pass filter cutoff in Hz (24–1000); 0 switches it off. Disabled by default. |
+| `switch` … gate / compressor / EQ / limiter | inputs, returns, talkback (with **Input channels**); FX returns (with **FX buses and FX returns**) | Fat Channel blocks on/off. Disabled by default. |
+| `number` … high-pass | same channels as the Fat Channel switches | High-pass filter cutoff in Hz (24–1000); 0 switches it off. Disabled by default. |
 | `switch` … to main / to subgroup A–D | inputs, returns, FX returns, talkback | Routing to the main mix and subgroups. Disabled by default. |
-| `sensor` … pan | inputs (with **Input channels**) | Read-only pan, −100 (left) to 100 (right). Disabled by default. |
+| `sensor` … pan | same channels as the Fat Channel switches | Read-only pan, −100 (left) to 100 (right). Disabled by default. |
 | `sensor` … send pan | input × stereo aux pair (with sends) | Read-only. Disabled by default. |
-| `number` / `switch` DCA | each DCA group (with **DCA groups**) | DCA fader in dB and mute, named as on the console. |
+| `number` / `switch` DCA | each DCA group (with **DCA groups**) | DCA fader in dB and mute, named as on the console. DCAs you've named on the console are enabled; the others are created disabled. |
 | `binary_sensor` Talkback | console | On while the talkback button is pressed. Read-only. |
-| `sensor` Monitor level | console | The monitor level knob, 0–100 %. Read-only. |
-| `sensor` SD recorder | console | Recorder status; attributes `recording`, `record_time`, `remaining_time`, `warnings` (the times aren't recorded in history). Read-only. |
+| `sensor` Monitor level | console | The monitor level knob, 0–100 %. Read-only, disabled by default. |
+| `sensor` SD recorder | console | Recorder status; attributes `recording`, `warnings`, and `record_time` / `remaining_time` as of the last status change (they aren't updated every second, to keep history small). Read-only. |
 | `sensor` Firmware | console | Diagnostic: firmware version, `date` attribute. |
-| `sensor` Connection state | console | Diagnostic: connected, connecting, disconnected or closed. Always available. |
-| `sensor` Round trip | console | Diagnostic: request/response time in ms, measured once a minute. Disabled by default. |
+| `sensor` Round trip | console | Diagnostic: request/response time in ms, measured once a minute; unknown after a failed measurement. Disabled by default. |
 | `sensor` … meter | Main L and R, each aux bus, each input | Peak level of the last second in dB (0 = full scale). Diagnostic, disabled by default; see below. A channel the console doesn't meter stays unknown. |
 
 ## Meters and the recorder
