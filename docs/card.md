@@ -16,9 +16,11 @@ If your configuration had no `www` folder before, the first run uses `/presonus_
   ```yaml
   lovelace:
     resources:
-      - url: /presonus_studiolive/studiolive-mixer-card.js
+      - url: /presonus_studiolive/studiolive-mixer-card.js?v=0.7.0
         type: module
   ```
+
+  The type must be `module` (a `js` resource fails to load). Change the `?v=` number after each upgrade (or hard-refresh the browser and clear the app's cache) so the new card is loaded.
 
 ## Add it to a dashboard
 

@@ -56,7 +56,8 @@
     "abort": {
       "already_configured": "This console is already configured.",
       "reconfigure_successful": "The console address was updated.",
-      "wrong_device": "That address belongs to a different console."
+      "wrong_device": "That address belongs to a different console.",
+      "not_studiolive": "That PreSonus device isn't a StudioLive Series III console."
     },
     "flow_title": "{name}"
   },

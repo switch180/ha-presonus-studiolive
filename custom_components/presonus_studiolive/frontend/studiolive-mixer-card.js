@@ -132,7 +132,7 @@ class StudioLiveMixerCard extends HTMLElement {
 
   static getStubConfig(hass) {
     const ents = Object.keys(hass.states).filter(
-      (e) => e.startsWith("media_player.") && hass.states[e].attributes.path !== undefined,
+      (e) => e.startsWith("media_player.") && hass.entities?.[e]?.platform === "presonus_studiolive",
     );
     return { title: "StudioLive", entities: ents.slice(0, 4) };
   }
@@ -417,12 +417,22 @@ class StudioLiveMixerCardEditor extends HTMLElement {
       this._form.addEventListener("value-changed", (ev) => {
         const value = { ...ev.detail.value };
         if (Array.isArray(value.entities)) {
-          // keep per-strip options (e.g. name:) of entities that stay in the list
-          const before = new Map(
-            (this._config.entities || []).map((e) => (typeof e === "string" ? [e, { entity: e }] : [e.entity, e])),
-          );
+          // keep per-strip options (e.g. name:) of entities that stay in the list; the same
+          // entity may be listed twice with different names, so match by entity + occurrence
+          const before = new Map();
+          const seen = new Map();
+          const key = (id) => {
+            const n = seen.get(id) || 0;
+            seen.set(id, n + 1);
+            return `${id}#${n}`;
+          };
+          for (const e of this._config.entities || []) {
+            const item = typeof e === "string" ? { entity: e } : e;
+            before.set(key(item.entity), item);
+          }
+          seen.clear();
           value.entities = value.entities.map((id) => {
-            const old = before.get(id);
+            const old = before.get(key(id));
             return old && Object.keys(old).length > 1 ? old : id;
           });
         }

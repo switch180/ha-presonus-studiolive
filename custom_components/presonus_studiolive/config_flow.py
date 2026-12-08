@@ -26,6 +26,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
 )
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.typing import DiscoveryInfoType
 
 from .const import (
@@ -202,6 +203,24 @@ class StudioLiveConfigFlow(ConfigFlow, domain=DOMAIN):
                 return result
             errors["base"] = error or "unknown"
         return self.async_show_form(step_id="manual", data_schema=_schema(), errors=errors)
+
+    async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
+        """A device with PreSonus's MAC prefix was seen on the network.
+
+        This also works before any console is set up (the UDP announcements are only
+        listened to once the integration is loaded). Other PreSonus devices share the
+        prefix, so ask the device for its serial first.
+        """
+        host = discovery_info.ip
+        try:
+            serial, title = await _probe(host, DEFAULT_PORT)
+        except CannotConnect, NoSerial, TimeoutError, OSError:
+            return self.async_abort(reason="not_studiolive")
+        await self.async_set_unique_id(serial)
+        self._abort_if_unique_id_configured(updates={CONF_HOST: host})
+        self._discovered = DiscoveredDevice(host=host, model=title, serial=serial, name=title)
+        self.context["title_placeholders"] = {"name": title}
+        return await self.async_step_discovery_confirm()
 
     async def async_step_integration_discovery(
         self, discovery_info: DiscoveryInfoType

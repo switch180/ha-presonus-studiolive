@@ -13,7 +13,11 @@
 
 ## Add the console
 
-Home Assistant finds StudioLive consoles on your network by itself (they announce themselves over UDP port 47809): a **Discovered** card appears under **Settings → Devices & services**. Select **Add**.
+Home Assistant finds StudioLive consoles on your network by itself, and a **Discovered** card appears under **Settings → Devices & services**. Select **Add**.
+
+- Before any console is set up, Home Assistant notices a console by its network address (PreSonus's MAC prefix) when the console requests or renews its IP address, e.g. after it's switched on. That can take a while.
+- Once a console is set up, the integration also listens for the consoles' own announcements and offers new ones within 15 minutes.
+- You don't have to wait: **Add integration → PreSonus StudioLive** listens for a few seconds and lists the consoles it hears.
 
 After the console is found, a last step asks **what to create**: input channels, FX buses and returns, subgroups, DCA groups, per-input sends, and signal/clip sensors. Main, the aux buses and the mute groups are always created. All of these can be changed later under **Configure**.
 

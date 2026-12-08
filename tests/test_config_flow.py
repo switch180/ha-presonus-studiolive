@@ -303,3 +303,32 @@ async def test_setup_signal_sensors_and_sends_without_inputs(
     hub = entry.runtime_data
     assert hub.sends is False  # sends need the input channels
     assert hub.detector_cfg is not None
+
+
+async def test_dhcp_discovery(hass: HomeAssistant, mixer: FakeMixer) -> None:
+    from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+
+    info = DhcpServiceInfo(ip="127.0.0.1", hostname="studiolive", macaddress="000a92022d8f")
+    with patch(f"{FLOW}.DEFAULT_PORT", mixer.port):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_DHCP}, data=info
+        )
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "discovery_confirm"
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await _finish(hass, result)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == "TEST0001"
+    await hass.async_block_till_done()
+
+
+async def test_dhcp_other_presonus_device(hass: HomeAssistant) -> None:
+    from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+
+    info = DhcpServiceInfo(ip="127.0.0.1", hostname="x", macaddress="000a92000001")
+    with patch(f"{FLOW}.DEFAULT_PORT", 1):  # nothing answers like a console
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_DHCP}, data=info
+        )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "not_studiolive"
