@@ -192,6 +192,7 @@ def test_copy_is_atomic_and_refuses_symlinked_folder(tmp_path) -> None:  # type:
     _copy_to_www(tmp_path)
     target = tmp_path / "presonus_studiolive" / CARD_FILE.name
     assert target.read_bytes() == CARD_FILE.read_bytes()
+    assert target.stat().st_mode & 0o777 == 0o644  # readable by others (e.g. Samba)
     elsewhere = tmp_path / "elsewhere.js"
     elsewhere.write_text("not ours")
     target.unlink()
@@ -208,3 +209,11 @@ def test_copy_is_atomic_and_refuses_symlinked_folder(tmp_path) -> None:  # type:
     (other / "presonus_studiolive").symlink_to(linked)
     with pytest.raises(OSError):  # noqa: PT011
         _copy_to_www(other)
+
+
+async def test_concurrent_registration_creates_one_resource(hass: HomeAssistant) -> None:
+    import asyncio
+
+    await _lovelace(hass)
+    await asyncio.gather(*(async_register_card(hass, "4.0.0") for _ in range(3)))
+    assert len(_ours(hass)) == 1

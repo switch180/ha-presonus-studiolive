@@ -101,10 +101,16 @@ class SceneManager:
             for title, name in scenes.items()
             if folder
         }
-        # Scenes of another project (or deleted ones) stay in the registry, unavailable, so
-        # their areas, aliases and Assist exposure survive when that project comes back.
-        for key, entity in self.entities.items():
-            entity.set_present(key in wanted)
+        # Only the loaded project's scenes exist: leftovers would still be offered to Assist,
+        # and a title reused across projects ("Band") would then be ambiguous.
+        for key in [k for k in self.entities if k not in wanted]:
+            await self.entities.pop(key).async_remove(force_remove=True)
+        _remove_registry_scenes(
+            self.hass,
+            self.entry.entry_id,
+            self.hub.serial,
+            keep={f"{self.hub.serial}_{k}" for k in wanted},
+        )
         new: list[ConsoleScene] = []
         for key, (title, name) in wanted.items():
             if (entity := self.entities.get(key)) is not None:
@@ -136,19 +142,6 @@ class ConsoleScene(StudioLiveEntity, Scene):
     @property
     def legacy_name(self) -> str:
         return f"scene {self._attr_name}"
-
-    _present = True
-
-    @property
-    def available(self) -> bool:
-        return super().available and self._present
-
-    @callback
-    def set_present(self, present: bool) -> None:
-        if present != self._present:
-            self._present = present
-            if self.hass is not None:
-                self.async_write_ha_state()
 
     @callback
     def retitle(self, title: str) -> None:

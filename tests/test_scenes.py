@@ -53,9 +53,8 @@ async def test_scene_entities_follow_the_project(
     await mixer.broadcast("PS", p.encode_ps("presets/loaded_project_name", "proj2"))
     await _wait(lambda: hass.states.get("scene.test_mixer_scene_show_a") is not None)
     assert hass.states.get("scene.test_mixer_scene_show_b") is not None
-    # the old project's scene stays (areas, aliases survive), unavailable until it's back
-    await _wait(lambda: hass.states.get(SCENE1).state == "unavailable")
-    assert er.async_get(hass).async_get(SCENE1) is not None
+    # only the loaded project's scenes exist
+    await _wait(lambda: er.async_get(hass).async_get(SCENE1) is None)
     titles = {
         s.attributes["friendly_name"]
         for s in hass.states.async_all("scene")
@@ -63,7 +62,7 @@ async def test_scene_entities_follow_the_project(
     }
     assert titles == {"Show A", "Show B"}
     await mixer.broadcast("PS", p.encode_ps("presets/loaded_project_name", "proj1"))
-    await _wait(lambda: hass.states.get(SCENE1).state != "unavailable")
+    await _wait(lambda: (st := hass.states.get(SCENE1)) is not None and st.state != "unavailable")
 
 
 async def test_scene_option_off_removes_them(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -193,3 +192,30 @@ async def test_input_link_does_not_reload(hass: HomeAssistant, mixer: FakeMixer)
         integ.LAYOUT_SETTLE_SECONDS = old
     await hass.config_entries.async_unload(e.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_scene_deleted_on_console_is_removed(
+    hass: HomeAssistant, entry: MockConfigEntry, mixer: FakeMixer
+) -> None:
+    await mixer.broadcast("PS", p.encode_ps("presets/loaded_project_name", "proj2"))
+    await _wait(lambda: hass.states.get("scene.test_mixer_scene_show_b") is not None)
+    mixer.files["presets/proj/proj2.proj"] = [{"name": "a.scn", "title": "Show A"}]
+    await mixer.broadcast("PS", p.encode_ps("presets/loaded_scene_name", "a"))  # triggers a refresh
+    await _wait(lambda: er.async_get(hass).async_get("scene.test_mixer_scene_show_b") is None)
+    assert hass.states.get("scene.test_mixer_scene_show_a") is not None
+
+
+async def test_same_scene_title_in_two_projects(
+    hass: HomeAssistant, entry: MockConfigEntry, mixer: FakeMixer
+) -> None:
+    mixer.files["presets/proj/proj2.proj"].append({"name": "s1.scn", "title": "Scene 1"})
+    for project in ("proj2", "proj1", "proj2"):
+        await mixer.broadcast("PS", p.encode_ps("presets/loaded_project_name", project))
+        await asyncio.sleep(0.4)
+        await hass.async_block_till_done()
+        named = [
+            e.entity_id
+            for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+            if e.domain == "scene" and e.original_name == "Scene 1"
+        ]
+        assert named == [SCENE1], project  # one entity, always the same ID

@@ -183,9 +183,6 @@
     },
     "list_failed": {
       "message": "Could not read the console's projects or scenes. Check the connection and try again."
-    },
-    "invalid_value": {
-      "message": "Invalid value: {error}"
     }
   },
   "selector": {

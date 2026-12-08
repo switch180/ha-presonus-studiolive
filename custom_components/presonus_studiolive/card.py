@@ -11,6 +11,7 @@ script stays as a fallback for dashboards whose resources are managed in YAML.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import filecmp
 import logging
@@ -21,8 +22,9 @@ from pathlib import Path
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.lovelace.const import LOVELACE_DATA
 from homeassistant.core import HomeAssistant
+from homeassistant.util.hass_dict import HassKey
 
-from .const import CARD_URL
+from .const import CARD_URL, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -50,6 +52,7 @@ def _copy_to_www(www: Path) -> None:
     try:
         with os.fdopen(fd, "wb") as out:
             out.write(CARD_FILE.read_bytes())
+        os.chmod(tmp, 0o644)  # mkstemp makes it 0600; others (e.g. Samba) must read it
         os.replace(tmp, target)  # atomic; replaces a symlink instead of following it
     except BaseException:
         with contextlib.suppress(OSError):
@@ -92,8 +95,17 @@ async def _async_card_base_url(hass: HomeAssistant) -> str:
     return LOCAL_URL if served else CARD_URL
 
 
+REGISTER_LOCK: HassKey[asyncio.Lock] = HassKey(f"{DOMAIN}_card_lock")
+
+
 async def async_register_card(hass: HomeAssistant, version: str, *, inject: bool = True) -> None:
     """Copy the card and add/update its dashboard resource. Safe to call repeatedly."""
+    lock = hass.data.setdefault(REGISTER_LOCK, asyncio.Lock())
+    async with lock:  # two consoles setting up at once must not both create the resource
+        await _async_register_card(hass, version, inject=inject)
+
+
+async def _async_register_card(hass: HomeAssistant, version: str, *, inject: bool) -> None:
     if inject and "frontend" in hass.config.components:
         add_extra_js_url(hass, f"{CARD_URL}?v={version}")
     # a new version in the URL makes browsers and the apps fetch the new card
