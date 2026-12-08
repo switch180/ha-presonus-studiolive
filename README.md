@@ -8,10 +8,6 @@ Control **PreSonus StudioLive Series III** mixers (16R, 24R, 32R, 16, 24, 32, 32
 
 > Not affiliated with or endorsed by PreSonus Audio Electronics or Fender.
 
-## Upgrading to 0.7.1
-
-**Breaking:** the dB fader numbers are renamed from *Volume* to *Fader*, and their entity IDs from `number.…_volume` to `number.…_fader` (renamed automatically on upgrade). **Update automations, scripts and dashboards that name `number.…_volume` by hand.** Media player IDs don't change. See [Upgrading to 0.7.1](https://switch180.github.io/ha-presonus-studiolive/entities/#upgrading-to-071).
-
 ## Features
 
 - **Discovered automatically**, and identified by serial number, so a new IP address is followed and removing/re-adding keeps entity IDs.

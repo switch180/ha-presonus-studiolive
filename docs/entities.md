@@ -1,18 +1,12 @@
 # Entities
 
-Names come from the channel names on the console. A bus's entities are named after its device, for example **Monitors** (the media player), **Monitors Aux 5 fader**, **Sub Fader**, **Sub Mute**; input channels keep the console's names, for example **StudioLive 24R Ch 3 Vocal fader**. Fader entity IDs end in `_fader`; up to v0.7.0 they ended in `_volume` (see [Upgrading to 0.7.1](#upgrading-to-071)).
-
-## Upgrading to 0.7.1
-
-**Breaking:** the dB fader numbers are now called **Fader** instead of **Volume**, and their entity IDs end in `_fader` instead of `_volume`, for example `number.studiolive_24r_aux_7_sub_volume` → `number.studiolive_24r_aux_7_sub_fader`. Existing IDs are renamed once when 0.7.1 first starts; IDs that no longer end in `_volume`, or whose new ID is already taken, are left alone (a warning in the log names them).
-
-Home Assistant does not update references to the old IDs. **Update automations, scripts and dashboards that name `number.…_volume` by hand.** Media player IDs, which the mixer card and the blueprints use, don't change.
+Names come from the channel names on the console. A bus's entities are named after its device, for example **Monitors** (the media player), **Monitors Aux 5 fader**, **Sub Fader**, **Sub Mute**; input channels keep the console's names, for example **StudioLive 24R Ch 3 Vocal fader**. Fader entity IDs end in `_fader`.
 
 ## Devices
 
 The console is one device. Each output bus (Main, each aux bus, and FX buses and subgroups when they're turned on) is its own device under it, named as on the console: for example **Monitors** for a linked Aux 5/6 pair or **Sub** for Aux 7. A bus device holds that bus's media player, faders, mutes, solos and meters, so you can put it in an area, e.g. Monitors in the Living room. Input channels, mute groups, project/scene and the connection sensor stay on the console device.
 
-Entity IDs don't depend on these devices: they stay the same, for example `media_player.studiolive_24r_aux_5_6_monitors`, also after removing and re-adding the integration. The one change was in v0.7.1, when fader IDs went from `…_volume` to `…_fader` (see [Upgrading to 0.7.1](#upgrading-to-071)).
+Entity IDs don't depend on these devices: they stay the same, for example `media_player.studiolive_24r_aux_5_6_monitors`, also after removing and re-adding the integration.
 
 By default you get Main, the aux buses, the mute groups and the console-wide entities. Inputs, FX, subgroups, DCAs and sends are options (**Settings → Devices & services → A2 for StudioLive Series III → Configure**); see [Options](install.md#options).
 
@@ -86,7 +80,7 @@ Playing and idle come from the same detector as the bus's **Signal** sensor, wit
 - **Turn off:** mutes the bus (both sides of a linked pair).
 - **Turn on:** unmutes it. If the fader is at −∞, it also goes back to the last level Home Assistant saw for that bus. If none is known, it goes to the YAML setting `turn_on_default_db` (−40 dB unless set; see [Advanced YAML settings](install.md#advanced-yaml-settings)), never above **Max level at 100%**. A fader above −∞ isn't touched.
 
-With the option off, bus media players are always `on`, as before v0.5.
+With the option off, bus media players are always `on`.
 
 ## Signal and clip sensors
 
