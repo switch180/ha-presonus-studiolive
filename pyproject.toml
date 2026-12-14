@@ -9,7 +9,7 @@ test = [
   "aiostudiolive==0.3.1",
   "pytest-cov==7.1.0",
 ]
-lint = ["ruff==0.17.6"]
+lint = ["ruff==0.17.7"]
 docs = ["mkdocs-material==9.8.2"]
 
 [tool.ruff]
