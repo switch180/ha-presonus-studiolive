@@ -1,7 +1,7 @@
 name: Release
 
 # Pushing a v* tag releases it. A merged dependency PR (Dependabot, label "dependencies") on main
-# gets the next minor tag here and is released by the same run (a tag pushed with GITHUB_TOKEN
+# gets the next patch tag here and is released by the same run (a tag pushed with GITHUB_TOKEN
 # would not start another workflow). The release zip carries manifest.json with the tag's version;
 # nothing is committed to main.
 
@@ -60,8 +60,8 @@ jobs:
               echo "No stable tag yet; cut the first release by hand."
               exit 0
             fi
-            IFS=. read -r major minor _ <<<"${last#v}"
-            tag="v${major}.$((minor + 1)).0"
+            IFS=. read -r major minor patch <<<"${last#v}"
+            tag="v${major}.${minor}.$((patch + 1))"
             gh api "repos/${GH_REPO}/git/refs" -f ref="refs/tags/${tag}" -f sha="${SHA}" >/dev/null
             echo "Tagged ${tag} at ${SHA} after dependency PR merge."
           fi
