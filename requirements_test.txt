@@ -1,4 +1,6 @@
 pytest-homeassistant-custom-component==0.13.375
 aiostudiolive==0.3.1
-ruff==0.17.6
+ruff==0.17.8
 pytest-cov==7.1.0
+# pytest-homeassistant-custom-component patches habluetooth.util.recover_adapter, gone in 10.0
+habluetooth<10
