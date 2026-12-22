@@ -28,7 +28,3 @@ updates:
         exclude-patterns: ["aiostudiolive"]
     cooldown:
       default-days: 1
-    # Capped in requirements_test.txt until pytest-homeassistant-custom-component supports 10.x
-    ignore:
-      - dependency-name: habluetooth
-        versions: [">=10"]

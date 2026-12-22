@@ -29,6 +29,15 @@ def auto_enable_custom_integrations(enable_custom_integrations: Any) -> None:
     """Load integrations from custom_components."""
 
 
+@pytest.fixture(autouse=True, scope="session")
+def mock_bluetooth_adapters() -> None:
+    """Replace the test plugin's Bluetooth mocks, which break on habluetooth 10.
+
+    The plugin patches habluetooth.util.recover_adapter, removed in 10.0. This integration
+    doesn't use Bluetooth, so it needs none of those mocks.
+    """
+
+
 @pytest.fixture(autouse=True)
 def allow_sockets(socket_enabled: Any) -> None:
     """The fake console listens on a local TCP socket."""
